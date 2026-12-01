@@ -172,6 +172,10 @@ Direct edits without an ADR are fine for clarifications, examples, typo fixes, a
 - ADR frontmatter declares `boundary:` upfront — one of `OSS-only | platform-only | shared | mirrored`. See `BOUNDARY.md` § "Frontmatter `boundary:` field" for the four-value enum and required-field discipline.
 - Synchronized sections (currently: `001` § "The donmai ↔ Rensei Platform contract") carry paired `BOUNDARY-SYNC-START: <id>` / `BOUNDARY-SYNC-END: <id>` markers; edits require paired PRs to both corpora and the regions stay byte-identical (verified by `scripts/check-boundary-sync.sh`). See `BOUNDARY.md` § "BOUNDARY-SYNC inline marker syntax", § "Simultaneous-PR rule for synchronized sections", and § "Synchronized-section CI hook".
 
+## Licence
+
+Everything in this repository, prose included, is Apache-2.0 (`LICENSE`, `NOTICE`; copyright holder The Donmai Authors). There is no separate documentation licence. Do not add a different licence to any file.
+
 ## Gates — run before pushing corpus changes
 
 ```bash
