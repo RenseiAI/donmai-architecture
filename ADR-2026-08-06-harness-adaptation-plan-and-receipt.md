@@ -542,7 +542,7 @@ the list as a capability claim:
 | Claude Code | append/base behavior, CLI tool allow/deny, MCP config, endpoint env, headless and PTY differences, native-child event mapping |
 | Codex | base-instruction/app-server behavior, approval bridge, MCP config, output/event mapping, headless and PTY differences |
 | Amp | user/base instruction truth, MCP config, deny-preserving policy or typed denial, endpoint lockout, event/teardown behavior |
-| Antigravity | PTY prompt/policy behavior, local-auth isolation, unsupported channel denials, teardown |
+| Antigravity | ACP channels (MCP through `session/new`, workspace rule file, permission answers by policy), local-auth isolation, unsupported channel denials (skills, hooks, prompt replace), teardown; amended 2026-12-02 by `ADR-2026-12-02-antigravity-harness-over-acp.md` (the PTY wrapper was retired) |
 | OpenCode | config-home isolation, native permission map, MCP/config path truth, endpoint lockout, event/replay behavior |
 | pi | RPC policy-handshake boundary, config-home isolation, tool registration, no-MCP truth, replay/resume |
 | Raw API | native system/user/tool projection per exact protocol; Ollama and Gemini remain separate exact endpoint/protocol fixtures |

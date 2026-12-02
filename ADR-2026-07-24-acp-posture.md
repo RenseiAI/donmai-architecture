@@ -36,6 +36,13 @@ stops re-litigating it.
    editor-client oriented, 1:1 stdio by design, and lacks fleet primitives;
    adopting it as the primary surface would be a lowest-common-denominator
    regression (contra ADR-2026-05-10, native-rich providers).
+
+   > **Amended 2026-12-02 by [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md) D4.**
+   > Where a vendor permits only ACP (and a headless mode), ACP is that harness's native
+   > surface: its adapter is a Tier 1 native adapter, held to every checklist row its
+   > capabilities touch, and reaches its rung by the computed ladder. The `experimental`
+   > cap of Decision 2 applies to cells anchored by the shared `acp-generic` driver only.
+   > Decision 3 is unchanged: no native adapter with a richer surface is replaced by ACP.
 2. **Prototype ONE `acp-generic` harness as a breadth play.** A single ACP
    client adapter (`provider/harness/acpgeneric/`) yields basic-fidelity
    coverage of any ACP-registered agent for the cost of a manifest row per

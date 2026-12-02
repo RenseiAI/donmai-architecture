@@ -86,12 +86,16 @@ The OSS `donmai` runtime is **headless by design**. A session clones a repo, spa
 the provider over pipes, consumes events to a terminal status, and tears down. Two
 facts from the current code frame this decision:
 
-1. **There is exactly one PTY-backed execution path today — the `agy` harness**
+1. **At the time of writing there was exactly one PTY-backed execution path — the `agy` harness**
    (`provider/harness/agycli`): it calls `pty.Start`, holds the master fd, and
    drains it in a read loop. It also **forbids injection** and exposes no stdin or
    resize sink. Every other provider (claude, codex) runs over pipes. There is no
    byte-accurate terminal stream shipped anywhere — only normalized semantic
    activity events — and there is no live stdin rail into a running agent.
+
+   > **Note 2026-12-02 ([`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)).**
+   > The `agy` PTY path was removed on 2026-10-10 and does not return. The returning
+   > `antigravity` adapter drives the program over ACP pipes and declares no PTY mode.
 2. **The daemon is outbound-only by explicit code, not just doctrine.** It opens no
    inbound listener for work; it polls and posts. The one persistent connection it
    already holds is an **outbound SSE client** (credential rotate-stream) with

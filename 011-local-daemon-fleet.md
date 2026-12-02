@@ -1251,3 +1251,12 @@ terms only. Under a control plane, pushed values are a ceiling the file may only
 narrow; the last push is persisted like observation policy, so a restart never runs
 ungoverned, and an unreadable file fails closed. Behaviour that continues during a
 session (cache keep-alive, wake injection) stops within one heartbeat of a tightening.
+
+> **Amended 2026-12-02 by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md)**
+> (the pushed values reach the runner as the `providerPolicy` launch block,
+> `provider-policy/v1`, one block per launch, nothing stored between launches) **and
+> [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)**
+> (a control plane's switch set includes `interactive_sessions`, for Interactive
+> sessions beside `headless_sessions`). The local file and the open per-provider
+> defaults described in this section are not built yet; until they are, a launch with
+> no block is ungoverned.

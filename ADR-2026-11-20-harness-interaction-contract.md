@@ -183,6 +183,11 @@ it before dispatch.
 > harness's own section options; a lean prompt profile (the provider's published
 > prompt with named sections removed, identified by digest and pinned to a harness
 > version range) gets its own line in the translation report.
+>
+> **Amended 2026-12-02 by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md).**
+> The block carries `contractVersion` (`provider-policy/v1`), an opaque `digest`, the
+> cell (`provider`, `harness`, `loginType`) and `switches`. The local narrowing file named
+> above is not built yet (that record's D6); until it is, the block applies as sent.
 
 ### D3 — Effective-settings echo
 
