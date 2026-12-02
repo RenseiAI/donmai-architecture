@@ -1,5 +1,5 @@
 ---
-status: Proposed
+status: Accepted
 date: 2026-12-02
 boundary: shared
 split: sibling-extensions
@@ -7,8 +7,8 @@ split: sibling-extensions
 
 # ADR-2026-12-02 — The Antigravity harness returns over the Agent Client Protocol
 
-**Status:** Proposed. The product owner accepts or rejects it. Nothing here is built.
-The affected-document edits listed below land in the commit that accepts it.
+**Status:** Accepted 2026-12-02 by the product owner. The affected-document edits
+listed below landed in the accepting commit. Nothing here is built.
 **Date:** 2026-12-02
 **Boundary:** shared. This file is canonical. The control plane's delta (its policy
 values, its admission of the harness, its migration) lives in the sibling corpus as a
@@ -30,12 +30,14 @@ and the provider policy shape already noted in `002`, `011` and
    user-installed `agy` program through the Agent Client Protocol (ACP: JSON-RPC over
    the child's stdin and stdout), one `agy acp` process per session, for Interactive
    and Headless sessions alike. Headless `agy -p` is used for two things only: the
-   usage report and a schema-constrained one-shot agent task.
+   usage report and a schema-constrained one-shot agent task. A one-shot task run
+   through the program's headless mode is ordinary headless use of the program, with
+   its tools and its own prompt intact; it is not a single completion (R6).
 2. **Seven integration rules bind the adapter and anyone who contributes to it**
    (D2): the supported interfaces only; the unmodified user-installed program; never
    touch sign-in material; an honest client identity; no internal endpoints; never a
-   raw model endpoint; one person per sign-in. Compliance invariant tests (D6) hold
-   them in CI.
+   raw model endpoint; no login switching or pooling by the adapter. Compliance
+   invariant tests (D6) hold them in CI.
 3. **Sign-in belongs to the user.** The user signs in by running `agy` in their own
    terminal. The adapter only learns whether a usable sign-in exists, through the
    supported surface, and reports a typed refusal when it does not.
@@ -133,7 +135,7 @@ Service (read in part).
 effective date of the new terms; the developer relations posts' text from x.com
 itself; the output fields of `agy -p "/usage" --output-format json` (undocumented, and
 not run); whether scheduled `/usage` reading by a third-party tool is safe; whether
-"account pooling" covers one person rotating their own several subscriptions; whether
+"account pooling" covers one person rotating their own several subscriptions (the runner does not decide this, R7); whether
 running `agy` on hosted machines is permitted (no source addresses it); which ACP
 protocol version current `agy` answers (Google's page says the server "speaks ACP
 protocol version 1"; a public third-party client's recorded fixture answers version
@@ -218,8 +220,8 @@ achieves.
 | R3 | **Never touch sign-in material.** The adapter never opens, reads, copies, refreshes or sends the program's OAuth tokens, keyring entries, client id or secret, or any path under the program's configuration folder except the documented log pattern, and only to avoid it. It never runs `--login`, never calls logout, never relays a sign-in code and never shows a sign-in link. | (a) |
 | R4 | **Honest client identity.** `initialize.clientInfo.name` and `title` come from the embedding binary; the open runner's default is its own product name. No other product's name is ever sent, and the adapter never requests models offered only to named clients. | Google APIs Terms (E2) §2c: "You will not misrepresent or mask either your identity or your API Client's identity when using the APIs"; the "Models" quotation |
 | R5 | **No internal endpoints.** The adapter contains no Google host name and calls no Google endpoint. Quota comes from the documented `/usage` command, never from an internal quota endpoint. | developer relations "Cannot use internal APIs" (mirror text) |
-| R6 | **Never a raw model endpoint.** Every use of the program is an agent task with its tools and its system prompt intact. No single completion through the program, no tool removal, no prompt replacement. The headless one-shot is a full agent task constrained only by its output schema. | (b) "repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend" |
-| R7 | **One person per sign-in.** The adapter never selects, rotates or switches Google logins, never moves a session to another login, and never places one person's work on another person's sign-in. One machine user has one sign-in; the adapter uses no private profile folders. | (c); developer relations "Cannot use account pooling" (mirror text) |
+| R6 | **Never a raw model endpoint.** Every use of the program is an agent task with its tools and its system prompt intact. The program is never used as the inference backend of a caller's own loop or pipeline: no single completions for extraction, summaries, grading or the like, no tool removal, no prompt replacement. A one-shot task through the program's headless mode is ordinary headless use, constrained only by its output schema, and is governed by the same policy as any Headless session. | (b) "repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend" |
+| R7 | **No login switching or pooling by the adapter.** The adapter uses whatever sign-in the program already holds on the host. It never selects, rotates or switches Google logins, never moves a session to another login, and uses no private profile folders. It does not model who owns a sign-in: whether several sign-ins belong to one person or several is outside the runner's scope, and keeping the provider's terms on sharing is the account holder's. | (c); developer relations "Cannot use account pooling" (mirror text) |
 
 ## D3 — Sign-in, usage and refusals
 
@@ -288,8 +290,10 @@ A cell that passes every check but is switched off by policy is shown as
 "supported, switched off". Nothing about a cell is hand-edited: stability, `smoked`,
 the axes and the rung stay derived as today, and the manifest provider tier is set to
 `stable` only when S2 to S4 pass, checked by a parity test against the derived
-values. Until a smoke lane drives a completed turn on host sign-in (which needs a
-real Google account), every host sign-in cell reads "not supported: not proven".
+values. Until a smoke lane drives a completed turn on host sign-in, every host
+sign-in cell reads "not supported: not proven". **Acceptance step for host sign-in
+cells:** the first live sign-in test is run by the product owner on their own account,
+Interactive first. No agent runs the program against a personal sign-in.
 
 ## D6 — Compliance invariants (tests that must hold)
 
@@ -332,8 +336,9 @@ because their only route is the program's own configuration folder. Tokens may b
 
 **Risks.**
 - **Many sessions on one account may look like abuse.** The terms set no number, and
-  Google's plans page (S6) says rate limits "exist to prevent abuse". Sessions are bounded
-  by the embedding product's settings; the open runner adds no fan-out of its own.
+  Google's plans page (S6) says rate limits "exist to prevent abuse". A control plane
+  may let the account holder cap concurrent sessions per sign-in; the open runner adds
+  no fan-out of its own.
 - **A suspension is missed.** Text matching is fragile; an unrecognized abnormal end is
   a failure, and the pattern table is reviewed when the wording changes.
 - **The program changes under us.** Pin with a verified-against version; a newer
@@ -353,8 +358,8 @@ because their only route is the program's own configuration folder. Tokens may b
   runner does not need; the user's own install is used.
 - **A private profile folder per instance, or any variable that moves the program's
   sign-in storage** (for example a fabricated `SSH_CONNECTION`). Rejected: R2, R3 and
-  R7. It is an environment trick, and it is the route to several sign-ins on one
-  machine user, the pattern most likely to look like pooling.
+  R7. It is an environment trick that changes where the program keeps its sign-in,
+  and it is how an adapter would end up switching between logins.
 - **The status-line quota payload** (documented: `quota` with `remaining_fraction`,
   `reset_time`, `disabled`). Rejected unless a user configures it themselves: it is
   delivered to a script set in the program's own settings, so using it means writing
@@ -365,7 +370,7 @@ because their only route is the program's own configuration folder. Tokens may b
   manifest cannot declare the policy rendering, steering, resume and refusal handling
   that the rules require, and its cells are capped.
 
-## Affected documents (edits land with acceptance)
+## Affected documents (edits landed with acceptance)
 
 - `ADR-2026-07-24-acp-posture.md`: a dated amendment note under Decision 2 pointing to
   D4.
@@ -382,8 +387,10 @@ because their only route is the program's own configuration folder. Tokens may b
   `session/new`, workspace rule file, permission answers).
 - `ADR-2026-06-06-two-axis-provider-model.md`: a note that `agy-cli` was retired and
   `antigravity` is the returning harness name.
-- `scripts/retired-claim-lint.sh`: a rule for the claim that the `agy` harness runs
-  under a pseudo-terminal.
+- `scripts/retired-claim-lint.sh`: rule `AGY_PTY_PATH_TODAY`, for the claim that the
+  `agy` harness is a live PTY-backed execution path.
+- `011-local-daemon-fleet.md` § "Provider policy file": the switch set includes
+  `interactive_sessions` (a control plane's registry added it on 2026-12-02).
 - `README.md` index.
 
 ## Earlier records
@@ -401,17 +408,21 @@ because their only route is the program's own configuration folder. Tokens may b
 
 None cited inline, per this corpus's brand-neutral discipline.
 
-## Questions for the product owner
+## Rules settled at acceptance (2026-12-02)
 
-1. **Accept the definition of `supported` in D5** (derived per cell, no new status;
-   "supported, switched off" as a display state)? *Recommendation: accept.*
-2. **Human confirmation on Google keys.** E1: "You will not automatically bypass any
-   requests for human confirmation." Read it as Google's own confirmation requests
-   (a request the API or the program marks as needing a person): never auto-answered
-   on Google key lanes, while the session's own tool-approval policy, including
-   `bypass`, stays the session's choice? A stricter reading would refuse
-   `toolApproval: bypass` on every Google key lane. *Recommendation: the narrower
-   reading.*
-3. **Usage reading frequency.** Keep the default at on demand and at session start,
-   with no periodic reading, until Google's developer relations confirms a frequency?
-   *Recommendation: yes.*
+1. **The definition of `supported` in D5 is accepted:** a checklist derived from
+   existing fields, no new status, with "supported, switched off" as a display state.
+2. **Human confirmation on Google keys.** E1's sentence ("You will not automatically
+   bypass any requests for human confirmation.") is read as the provider's own
+   confirmation requests: a request the API or the program marks as needing a person is
+   never auto-answered on a Google key lane. The session's own tool-approval policy,
+   including `toolApproval: bypass`, stays allowed there.
+3. **A one-shot headless task is ordinary headless use** (Decision 1, R6); the
+   program is never the inference backend of a caller's own loop or pipeline.
+4. **The runner does not model who owns a sign-in** (R7).
+
+## Open item
+
+- **Usage reading frequency.** The default stays on demand and at session start, with
+  no periodic reading (D3.2), until the provider's developer relations confirms a
+  frequency. No ruling changed it.

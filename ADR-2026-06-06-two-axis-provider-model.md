@@ -21,6 +21,8 @@ split: synchronized-mirror
 
 The OSS execution layer ships seven fused agent-runtime providers (`claude`, `codex`, `gemini`, `agy-cli`, `ollama`, `opencode`, `amp`). Each one **fuses three independent facts into a single opaque id**: *which agent loop drives the turn* (the harness), *which company's model answers* (the endpoint), and *over which wire protocol / serving host / auth mode* it runs (the transport). That fusion has three concrete costs:
 
+> **Note 2026-12-02 ([`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)).** `agy-cli` was retired on 2026-10-10. The returning harness is named `antigravity` and drives the program over ACP.
+
 1. **Adding a capability is a renegotiation, not a one-line add.** "The Google plugin gains Antigravity-CLI support" today means editing a fused provider, the `applyRuntimeProviderRewrite` special-case in the platform resolver, and several hand-maintained registry maps in lock-step. It should be one new table row.
 2. **Cost and transport are per-provider defaults, not config decisions.** `claude` defaults to a host-subscription CLI; `applyRuntimeProviderRewrite` imperatively rewrites `gemini + (local|host-session) → agy-cli` *after* the access gate. The provider, not the org/project/node/machine config, decides what a run costs.
 3. **The north star is inexpressible.** `harness=OpenCode × model=Google-served-by-Ollama × sandbox=E2B × tracker=Linear × vcs=GitHub` cannot be built, because OpenCode is welded to a provider id rather than to the wire protocol it actually drives.

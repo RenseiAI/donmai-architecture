@@ -1,5 +1,5 @@
 ---
-status: Proposed
+status: Accepted
 date: 2026-12-02
 boundary: shared
 split: sibling-extensions
@@ -7,10 +7,9 @@ split: sibling-extensions
 
 # ADR-2026-12-02 — The provider policy block on the session launch input
 
-**Status:** Proposed. The product owner accepts or rejects it. The runner change that
-implements it is under review in the open runner (pull request 1215) and does not land
-before this record is accepted. The affected-document edits listed below land in the
-accepting commit; this commit adds pointers only.
+**Status:** Accepted 2026-12-02 by the product owner. The runner change that implements
+it is in review in the open runner (pull request 1215). The affected-document edits
+listed below landed in the accepting commit.
 **Date:** 2026-12-02
 **Boundary:** shared. This file is canonical for the wire shape and the runner's
 behaviour. The sender's side (how a server evaluates its policy registry, stamps the
@@ -169,6 +168,11 @@ file stays future work under those notes, and when it is built it may only narro
 block (never widen one), as they already say. Until then, a standalone runner with no
 block is ungoverned, as before.
 
+The open per-provider defaults taken from public terms
+(`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md` point 5) are future work
+with the local file. The record that builds them states how they apply when a launch
+carries no block, and amends D3.1 here if that changes "no block is ungoverned".
+
 ## Consequences
 
 **Positive.** The runner can land the field with a contract behind it. A governed
@@ -201,17 +205,15 @@ no runner behaviour yet.
 - **Verify the digest in the runner.** Rejected: the runner has nothing to verify it
   against; integrity comes from the receipted launch input.
 
-## Affected documents
+## Affected documents (edits landed with acceptance)
 
-Pointers added in this commit; the full edits land with acceptance.
-
-- `002-provider-base-contract.md`, the 2026-12-02 provider-policy note: cite this record
-  for the block's shape.
-- `011-local-daemon-fleet.md` § "Provider policy file": cite this record for the launch
-  block; say the local narrowing file is not built (D6).
-- `ADR-2026-11-20-harness-interaction-contract.md` D2, the 2026-12-02 note: cite this
-  record; the block carries `contractVersion`, `digest`, the cell and `switches`, and
-  the narrowing file is future work.
+- `002-provider-base-contract.md`, the 2026-12-02 provider-policy note: the block's
+  shape and runner behaviour are this record's.
+- `011-local-daemon-fleet.md` § "Provider policy file": the launch block is this
+  record's; the local narrowing file and open defaults are not built (D6).
+- `ADR-2026-11-20-harness-interaction-contract.md` D2, the 2026-12-02 note: the block
+  carries `contractVersion`, `digest`, the cell and `switches`; the narrowing file is
+  future work.
 - `README.md` index.
 
 ## Earlier records
@@ -229,10 +231,10 @@ Pointers added in this commit; the full edits land with acceptance.
 
 None cited inline, per this corpus's brand-neutral discipline.
 
-## Questions for the product owner
+## Rule settled at acceptance (2026-12-02)
 
-1. **Who owns the switch names in an open contract?** The names ride an open wire,
-   while their authority is the server's closed registry. *Recommendation: the open
-   record lists them as an open enumeration that the server may extend, with unknown
-   names ignored by older runners (as built). Meanings stay with the registry; this
-   record fixes only what the runner does for the names it enforces.*
+**Switch names are an open enumeration.** The names ride an open wire while their
+authority is the server's policy registry. This record lists the names the runner
+knows; the server may add names, and a runner that does not know a name ignores it
+(D1, D3.2). Meanings stay with the registry; this record fixes only what the runner
+does for the names it enforces.

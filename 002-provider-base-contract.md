@@ -863,8 +863,19 @@ edge (`native_harness | platform_dispatch | a2a | host_cli`). Any harness with
 > tool and section removal), with fixture evidence. These are capability facts a
 > provider may contribute with its own adapter; whether a session may use them is
 > provider policy, carried on the launch spec.
+
+> **Amended 2026-12-02 by [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md).**
+> An agent-runtime adapter whose vendor permits only ACP is a Tier 1 native adapter.
+> Where a vendor sets rules for how its program may be driven, the adapter's record
+> states them as binding integration rules and the adapter's package holds them with
+> invariant tests (that record's R1 to R7 and D6 are the first example).
 >
-> *Pointer, 2026-12-02:* the launch block's wire shape and the runner's behaviour are defined by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) (Proposed); the full edit lands with its acceptance.
+> **Amended 2026-12-02 by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md).**
+> The block is `providerPolicy`, version `provider-policy/v1`, on the session launch
+> input: `contractVersion`, an opaque `digest`, the cell (`provider`, `harness`,
+> `loginType`) and `switches` (`"on"`/`"off"`). No block is ungoverned; with a block a
+> governed behaviour runs only when its switch is on; a malformed block or one for
+> another cell fails the launch; the runner keeps nothing between launches.
 
 ## OSS vs SaaS responsibilities
 

@@ -1252,4 +1252,11 @@ narrow; the last push is persisted like observation policy, so a restart never r
 ungoverned, and an unreadable file fails closed. Behaviour that continues during a
 session (cache keep-alive, wake injection) stops within one heartbeat of a tightening.
 
-> *Pointer, 2026-12-02:* the launch block's wire shape and the runner's behaviour are defined by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) (Proposed); the local file described here is not built yet (its D6); the full edit lands with its acceptance.
+> **Amended 2026-12-02 by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md)**
+> (the pushed values reach the runner as the `providerPolicy` launch block,
+> `provider-policy/v1`, one block per launch, nothing stored between launches) **and
+> [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)**
+> (a control plane's switch set includes `interactive_sessions`, for Interactive
+> sessions beside `headless_sessions`). The local file and the open per-provider
+> defaults described in this section are not built yet; until they are, a launch with
+> no block is ungoverned.
