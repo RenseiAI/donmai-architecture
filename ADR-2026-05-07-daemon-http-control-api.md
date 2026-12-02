@@ -53,6 +53,8 @@ Five sub-decisions:
 
 ### D1 — URL namespace: `/api/daemon/*`, not `/v1/*`
 
+> **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D1: the local API moves under `/local/v1/`, with `/api/daemon/*` served as an alias for one `donmai` release and then removed. The listing below is the current surface until then.
+
 The daemon already serves seven `/api/daemon/*` routes (status, stats, pause,
 resume, stop, drain, update, capacity, pool/*, sessions, sessions/<id>,
 heartbeat, doctor — see `donmai/daemon/server.go:95-114`). The

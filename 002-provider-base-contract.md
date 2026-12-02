@@ -476,10 +476,12 @@ Per [`ADR-2026-11-20-harness-interaction-contract.md`](ADR-2026-11-20-harness-in
 - **Effective settings (D3).** After start the adapter emits one `effective_settings` event. Each instruction and knob has a line with `requested`, `applied` and `evidence` (`native-echo` or `translator`), and any `mismatch`. A later change emits a delta. Consumers show the latest. A mismatch is a notice.
 - **Event model v2 (D4).** The union stays closed and the extension is additive:
   - `itemId` on every item event. For tools it is the tool-use id, and `tool_progress` carries it too. An adapter that cannot know the id leaves it empty.
-  - An item status lifecycle: `started → running → completed | failed | interrupted`.
+  - An item status lifecycle: `started → running → completed | failed | interrupted`, plus `waiting` and `cancelled`, and a separate `nonExecution` reason (`user_rejected`, `policy_denied`, `cancelled`, `interrupted`, `timed_out`) on an item that never ran ([`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md) P3). Item statuses are per item; the session's own status set is `ADR-2026-12-01-session-status-set-and-opaque-session-ids`.
   - New kinds `reasoning`, `plan` (replace-whole by `itemId`), `file_change` (per-file path, change, move path, additions, deletions, unified diff), `interactive_request`, `turn` (`started` / `completed` with `turnId`), `notice` (`info` · `warning` · `blocked`) and `effective_settings`.
   - `assistant_text.phase` (`commentary` · `final`).
   - `raw` stays on every event. No renderer reads it.
+  - Added by [`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md) P3: `compaction` and `error` kinds (`failure{class, code, retryable, resetAt}`, `retry{…}`); `plan.form`; `interactive_request` request kinds, decisions and `questions[]`; `subagent.origin`; file-change `operation` and `oldPath`; command `exitCode`, `outputOmitted`, `outputIndicatesFailure`; and a `message` item (`role: operator | peer`, `sender`, `inputIntent`) the runner records for each message it delivers to the harness.
+  - The runner attaches a `present` block to every item it records (P1, P2). Fields a tool's schema marks secret (`writeOnly` or `x-secret`) are removed by the adapter before the event is journaled (P7).
 
   Routine harness metadata with no reader-facing signal maps to no event. Consumers render an unknown future kind as a notice.
 - **Conformance (D7).** `agent/conformance` runs a per-adapter suite:
@@ -489,6 +491,8 @@ Per [`ADR-2026-11-20-harness-interaction-contract.md`](ADR-2026-11-20-harness-in
 
   A vendored-schema update that removes or renames a translated field fails the suite.
 
+  The output half of this suite is now the adapter conformance kit of [`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md) P9: a documented, versioned kit (`donmai conformance run --adapter <name>`) over a corpus in t3code's replay-transcript format, which an outside team can run without credentials to prove an adapter.
+
 ### Session move capabilities (Accepted 2026-11-23)
 
 Per [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md) D8 (nothing built), every harness can be a move source and a `briefed` destination. Two capabilities are added (D8.3):
@@ -496,7 +500,7 @@ Per [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-mo
 - `SupportsHistoryImport`: the adapter can load prior messages into a fresh harness conversation as history. Without it the move briefing is an attributed context block.
 - `SupportsTranscriptRead`: a PTY adapter can read the harness's own transcript after the process exits and normalize it into the same event kinds. Without it a PTY session's record is whatever its tail delivered, and it is `partial` or `none`.
 
-Both are computed from fixtures, never declared by hand (`ADR-2026-08-13` D6). The conformance suite gains a move fixture per adapter and per mode: stop a scripted session, build the briefing, start a successor, and observe the goal, the plan and the changed files in its first turn's context (D8.4).
+Both are computed from fixtures, never declared by hand (`ADR-2026-08-13` D6). The conformance suite gains a move fixture per adapter and per mode: stop a scripted session, build the briefing, start a successor, and observe the goal, the plan and the changed files in its first turn's context (D8.4). Amended 2026-12-02 ([`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md) D2): the fixture also observes the Working state part (the summary's `mission`, `constraints` and `now`) when the record holds a summary revision.
 
 ### Capability matrix
 
@@ -778,7 +782,9 @@ The four open questions from the prior draft are resolved:
 
 2. **Cross-family dependencies — Adopt kit manifest spec in lockstep with v2.** A provider may declare it consumes a kit's contributions (e.g., the Claude provider declares it needs the `node-sandbox` kit's toolchain at runtime). The shape lives in `005-kit-manifest-spec.md`'s `dependsOn` / `provides` model; this contract cross-references it rather than redefining it. Concrete shape: a provider's manifest gains an optional `consumesKits: KitDependency[]` field that names kits by `id` and minimum version, with the host resolving the dependency at activation. **Cross-doc lockstep:** `005` is updated in the same wave to introduce the `[provides]` / `[depends_on]` blocks the v2 contract references — see *Cross-doc updates* at the foot of this doc.
 
-3. **Versioning the base contract itself — Stay on `v1`.** There are zero production users of the v1 contract; we are not bumping a major version for breaking changes. The contract gets enriched in place. **No `apiVersion: 'rensei.dev/v2'` field exists** and **no migration guide is written**. Future readers should not expect one. Once the platform has real production users, the next breaking change will carry a major bump and a deprecation policy; until then, the v1 surface absorbs additions freely. This is a deliberate, time-bounded decision, not a permanent stance.
+3. *Amended 2026-12-02 by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D2 and D6: the "until production users" stance ends; the provider manifest moves to `apiVersion: donmai.dev/v1` with a `kind`, and later breaking changes follow that record's compatibility rules. Decisions 3 and 4 below are historical.*
+
+   **Versioning the base contract itself — Stay on `v1`.** There are zero production users of the v1 contract; we are not bumping a major version for breaking changes. The contract gets enriched in place. **No `apiVersion: 'rensei.dev/v2'` field exists** and **no migration guide is written**. Future readers should not expect one. Once the platform has real production users, the next breaking change will carry a major bump and a deprecation policy; until then, the v1 surface absorbs additions freely. This is a deliberate, time-bounded decision, not a permanent stance.
 
 4. **Capability schema evolution — Unfettered additions until production users.** Adding, removing, or changing capability semantics is unfettered today. Once the platform has real users, the next major change will start an `apiVersion` bump cadence and a deprecation policy (one minor of overlap, hard error after). This is documented forward-looking — **no gating is implemented yet**. Providers SHOULD still be conservative in declaring capabilities they cannot deliver, but the contract does not enforce backward-compatibility on flag changes during this pre-users phase.
 
@@ -851,6 +857,12 @@ capabilities. Delegation transport is not part of the cell: it is a typed graph
 edge (`native_harness | platform_dispatch | a2a | host_cli`). Any harness with
 `canRunHeadlessly` and at least one admitted transport may act as a child;
 `canSpawnNativeChildren` is a separate optional capability.
+
+> **Amended 2026-12-02 (provider policy).** An agent-runtime manifest declares, per
+> login type, which prompt options the harness itself documents (append, replace,
+> tool and section removal), with fixture evidence. These are capability facts a
+> provider may contribute with its own adapter; whether a session may use them is
+> provider policy, carried on the launch spec.
 
 ## OSS vs SaaS responsibilities
 

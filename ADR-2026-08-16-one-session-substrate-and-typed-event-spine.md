@@ -23,7 +23,7 @@ live in the platform mirror)
 
 ## Context
 
-Session lifecycle is easy to fragment accidentally. A workflow run, an
+Session lifecycle is easy to fragment accidentally. A workflow session, an
 interactive terminal, a headless agent, a remote bridge, and a delegated child
 may each acquire a convenient local id, status field, event stream, or cache.
 When those convenience surfaces can independently create or terminalize work,
@@ -92,6 +92,8 @@ preserve.
 <!-- BOUNDARY-SYNC-END: adr-2026-08-16-session-substrate-core-contract -->
 
 ### D1 — One tenant-scoped SessionRef authority
+
+> **Amended 2026-12-02** by [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md) D2: the admission kind union below is an internal storage discriminator. The product's session type (Interactive, Headless, Agentless) is derived once at admission by that record's rule and is not the admission kind.
 
 Every admitted execution has one canonical `SessionRef` under
 `(org_id, session_id)`. Authorization supplies `org_id` on every lookup and

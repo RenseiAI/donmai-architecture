@@ -264,6 +264,9 @@ Therefore:
    the build when an alias is past its declared removal version. An alias with
    no removal version is a defect.
 
+   *Amended 2026-12-02* by [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md) D7: this gate is a precondition of the
+   contract cut and covers every alias that record creates.
+
 ## Consequences
 
 ### Positive

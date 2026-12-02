@@ -8,6 +8,8 @@ date: 2026-06-07
 
 **Status:** Accepted · **Boundary:** shared (canonical here; mirrored stub in `rensei-architecture`)
 
+> **Note 2026-12-02** ([`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md`](ADR-2026-12-01-open-core-line-for-the-workflow-engine.md) D3.3): this exception is **not** extended to the workflow engine; the open layer ships a single-player executor. Layer-1 code intelligence, which runs locally today, is a soldered-in local battery consistent with that line.
+
 ## Context
 
 `007-intelligence-services.md` commits the OSS layer to ship a **single-tenant reference implementation** of Memory, Code Intelligence, and Architectural Intelligence (sqlite + local vectors / local LLM). That commitment has carried a `scheduled` (unshipped) status since 2026-05-07.

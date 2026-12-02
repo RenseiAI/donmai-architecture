@@ -5,6 +5,8 @@
 **Boundary:** shared (OSS-canonical; platform extensions live at `rensei-architecture/013-orchestrator-and-governor-platform-extensions.md`)
 **Related:** `001-layered-execution-model.md`, `004-sandbox-capability-matrix.md`, `015-plugin-spec.md`, `016-workflow-engine.md`, `011-local-daemon-fleet.md`, `ADR-2026-07-18-bounded-terminal-workarea-leases.md`, `ADR-2026-08-22-session-owned-multi-repository-workarea.md`.
 
+
+> **Terminology note 2026-12-02** (per [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md)): where this document uses "run" as a noun for an execution, read **session**. The prose sweep is a listed follow-up edit.
 ## Why this exists
 
 The Layer 3 (Execution) abstractions in `001` are typed contracts — Sandbox, Workarea, AgentRuntime, Worker. This doc covers the **runtime that orchestrates them**: the orchestrator service that dispatches sessions, the governor scan loop that watches for work, the worker process model, and the AgentRuntime dispatch surface. The Topology view (React Flow operator dashboard) and the Donmai merge-queue specifics live on the platform side; see the platform-extensions doc.
@@ -238,6 +240,17 @@ Per [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-mo
 - **Budgets belong to the chain** (D9.1). Stage budget meters, turn counters and wall-clock duration limits continue from the predecessor's readings. A move never resets a cap.
 - **One outcome per chain** (D9.3). The session that finishes the work writes the outcome the work item sees. Anything waiting on a moved session's result waits on the chain's.
 - **Lineage follows the chain** (D9.5). A chain is one node in the spawn lineage. A child's recorded parent is not rewritten: authority over children, child events and shared budget reservations resolve a moved parent to its live successor.
+
+### Coordination delivery and hooks (Accepted 2026-12-01; nothing built)
+
+Per [`ADR-2026-12-01-session-identity-and-coordination-contract.md`](ADR-2026-12-01-session-identity-and-coordination-contract.md) D4 and D10:
+
+- **Delivery uses the harness interaction verbs.** A message to a busy session the runner started is injected with `steer`; an idle one is woken with `start` or `resume`. No new interaction verb is added.
+- **Hooks come from the composing binary.** The runner writes sub-agent enrolment and wake hooks into a session's harness configuration only through a callback the composing binary supplies. A runner with no coordination service writes none.
+
+### Rollover triggers and their typed notices (Accepted 2026-12-02; nothing built)
+
+Per [`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md) D1, two triggers join the closed list: `context-policy` (the runner, at a safe point, when the context ceiling is crossed and the working-state summary is fresh) and `self` (the session's agent, through `succeed`). Every fire emits a `notice` naming the ceiling, the observed count, the level that set the ceiling and the summary revision. Every deferral emits one of `no_safe_point`, `awaiting_person`, `summary_stale`, `no_destination`, `rollover_would_loop` or `move_bound_reached`, and a dispatcher never starts the same work again into the same typed reason. A successor keeps its role; a child session is not moved with its parent.
 
 ### Claim-time observation viability (Accepted 2026-11-21)
 

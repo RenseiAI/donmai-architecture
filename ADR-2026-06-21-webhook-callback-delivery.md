@@ -7,7 +7,7 @@ date: 2026-06-21
 
 # ADR-2026-06-21 — Webhook callback delivery: the push-back contract
 
-**Status:** Proposed
+**Status:** Proposed. **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D4: D2 and D3 adopt the Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64>`) in place of `X-Agent-Signature` and `X-Agent-Timestamp`.
 **Date:** 2026-06-21
 **Boundary:** shared (canonical here; mirrored stub in the platform corpus)
 **Authors:** agent:claude (design session)

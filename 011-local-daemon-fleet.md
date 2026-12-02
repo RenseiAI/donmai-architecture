@@ -7,6 +7,8 @@
 
 > **Command surface note (2026-08-03):** `ADR-2026-05-06-tui-noun-consolidation.md` called for the daemon CLI lifecycle commands (install, status, doctor, drain, update) to be invoked as `<binary> host *` on both binaries via a shared `afcli.RegisterCommands` tree. That never shipped in the OSS binary: as verified against the code on 2026-08-03, `donmai` still exposes these under `daemon *` (`donmai daemon install`, `donmai daemon status`, …), with no exported `host` command. The example fences below use this shipped OSS form. `ADR-2026-08-03-cli-noun-tree-fleet-retirement.md` D2 commits `afcli` to exporting a real `host` parent with `daemon` demoted to a hidden deprecated alias — once that OSS release ships, `donmai host install` etc. become correct and `daemon *` becomes the alias. Until then, treat `host *` forms as the target, not the current command. (The platform binary already exposes its own hand-assembled `host` tree today; see that ADR's Finding 3.)
 
+
+> **Terminology note 2026-12-02** (per [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md)): where this document uses "run" as a noun for an execution, read **session**. The prose sweep is a listed follow-up edit.
 ## Why this exists
 
 The architectural shape of the local daemon is in `004` — `SandboxProvider` running in persistent mode, registered once, serving multiple projects. This doc is the operations and UX manual for the **single-machine OSS deployment**: how a user installs it, configures it, recovers from problems. Multi-machine fleets (SaaS aggregation across machines) are a platform extension; see the platform-extensions doc.
@@ -487,6 +489,14 @@ A move proposed here has the trigger `host-drain`, one move per session, and
 excludes the draining host. A daemon restart alone never moves a PTY session,
 because its process is adopted; a planned reboot or a decommission does.
 
+**Rollover settings (Accepted 2026-12-02; nothing built).** Per
+[`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md),
+the standalone daemon's configuration carries the rollover ceiling (default 600,000
+tokens; a value of off disables `context-policy`), the summary refresh mark, the reply
+timeout for an attached person (default 15 minutes), the working-state summary size
+bound (default 8,000 tokens), and a local provider policy file that may only narrow the
+open seed. The effective values are shown on each session.
+
 **A scope change is not on this list.** Per `ADR-2026-08-07-onboarding-is-the-only-user-action.md` D3, adding or removing a project or an organization on a host is a runtime operation, so no user-facing instruction is ever "restart the service." The stops/restarts that remain — auto-update, an operator stop, a reboot — always enter the drain-or-fence protocol first, because a configuration change must never cost in-flight work.
 
 ## Recovery from crash
@@ -788,6 +798,8 @@ Per [`ADR-2026-11-19-host-observation-contract.md`](ADR-2026-11-19-host-observat
 
 ## HTTP Control API
 
+> **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D1: these routes move under `/local/v1/`, with `/api/daemon/*` kept as a one-release alias. Not yet done.
+
 The daemon binds to `127.0.0.1:7734` (configurable) and exposes a JSON HTTP
 control API used by the `donmai daemon *` CLI surface (the platform binary's
 already-shipped `host *` tree drives the same API downstream; see
@@ -843,6 +855,14 @@ those reads: it no longer tails the journal by byte offset, it shows the current
 view when it starts, and it survives a truncated or rotated journal. A journal
 written before the ADR has no sequence; the daemon assigns one in file order when
 it first reads it and records that it did (A9.4).
+
+**Presentation in the daemon's view (Accepted 2026-12-02; implementation pending).** Per
+[`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md)
+P1 and P5, the items in the daemon's view carry the `present` block the runner
+recorded. The daemon builds groups, turn folds and each session's row with Go code
+generated from the open presentation spec, and serves them in the view. On one
+machine the journal keeps `raw`, and the daemon serves it to the machine's user in
+the Inspect lens on explicit expand (P6.5).
 
 **Session move verb (Accepted 2026-11-23; implementation pending).** Per
 [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md)
@@ -1220,3 +1240,14 @@ The [retired-source reconciliation ADR](ADR-2026-09-11-retired-carrier-source-re
 ## Responses gateway protocol prerequisite
 
 [ADR-2026-10-01](ADR-2026-10-01-explicit-endpoint-protocol-and-responses-surface.md) accepts a real Responses HTTP/SSE surface through the existing loopback gateway and canonical IR. It preserves per-session bearer routing, policy, credential pooling, cancellation, cleanup and cost attribution. The explicit opt-in binding returns the actual selected protocol; legacy gateway `Bind` remains Chat-only, and client configuration cannot relabel a Chat endpoint. Endpoint and generated-view consumers must adopt exact protocol selection before using new variants. **Implementation, conformance promotion, release and consumer adoption are pending**; this reference does not advertise a currently available command, endpoint or live capability.
+
+## Provider policy file (Accepted 2026-12-02)
+
+The daemon keeps a local provider policy file: the key provider × harness × login type (`subscription`, `own_key`, `metered`,
+`local`); per switch, three states `forbidden`, `allowed_off`, `allowed_on`, with a
+terms part and a platform-support part, the stricter of which binds. Standalone, it is the
+user's own and ships with per-provider defaults taken from each provider's public
+terms only. Under a control plane, pushed values are a ceiling the file may only
+narrow; the last push is persisted like observation policy, so a restart never runs
+ungoverned, and an unreadable file fails closed. Behaviour that continues during a
+session (cache keep-alive, wake injection) stops within one heartbeat of a tightening.

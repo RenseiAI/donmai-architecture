@@ -5,6 +5,8 @@
 **Boundary:** shared (OSS-canonical; platform extensions live at `rensei-architecture/014-tui-operator-surfaces-platform-extensions.md`)
 **Related:** `001-layered-execution-model.md`, `002-provider-base-contract.md`, `004-sandbox-capability-matrix.md`, `011-local-daemon-fleet.md`, `013-orchestrator-and-governor.md`, `ADR-2026-05-06-tui-noun-consolidation.md` (superseded in part), `ADR-2026-08-03-cli-noun-tree-fleet-retirement.md`.
 
+
+> **Terminology note 2026-12-02** (per [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md)): where this document uses "run" as a noun for an execution, read **session**. The prose sweep is a listed follow-up edit.
 ## Noun model
 
 `ADR-2026-08-03-cli-noun-tree-fleet-retirement.md` retired `fleet` as a top-level noun, superseding in part the three-noun table `ADR-2026-05-06-tui-noun-consolidation.md` established here. The TUI's top-level nouns now map to two concept layers:
@@ -175,6 +177,8 @@ themeRegistry.RegisterStatus(StatusEntry{
 
 Generic states ship in `tui-components` core; domain-specific states ship via plugins/kits. The `theme.GetStatusStyle(kind)` lookup queries the registry; unknown states get a fallback rendering with a "?" symbol and a registration-warning emit.
 
+**Session status values** (`ADR-2026-12-01-session-status-set-and-opaque-session-ids.md` D2, Accepted 2026-12-02). A control plane reports one session status from eight: `queued`, `starting`, `running`, `waiting`, `stalled`, and the terminal `completed`, `failed` and `stopped`, each with an optional typed `statusReason` from a closed set per status (required on `failed` and `stopped`). A surface renders the status and shows the reason as detail. An unknown status is non-terminal and gets the fallback rendering above; an unknown reason is shown as given. Neither ever fails decoding.
+
 Same shape for activity types. Closes the drift described in the `tui-components` exploration ("`theme/worktype.go` hardcodes work types in the OSS shared lib, but the architecture treats work-type as orchestrator-internal").
 
 **Work types give way to stage roles and stage names** (`ADR-2026-11-02-stages-roles-and-stage-cards.md`, Accepted 2026-11-03). Work type is retired, so there is no work-type registry to open. Two things replace it:
@@ -184,9 +188,9 @@ Same shape for activity types. Closes the drift described in the `tui-components
 
 A surface that shows a stage's effective configuration (cards and default, model selection, skills, outcome targets) shows the scope each value came from, because the effective table is computed across scopes and a value without its source is hidden logic (`ADR-2026-11-02` D11.4).
 
-### Harness output renders through one presentation model
+### Harness output renders the present block
 
-Per [`ADR-2026-11-20-harness-interaction-contract.md`](ADR-2026-11-20-harness-interaction-contract.md) D5, every surface that renders harness output follows the same rules: the TUI host watch, session views, inboxes and any web client. It labels tools only through the shared presentation model (`agent/present` in Go, or a second-language implementation that passes the same `testdata/vectors.json`). That model supplies a tool family, a human title (`server › tool` for MCP) and a one-line detail (the command without its shell wrapper, or the path, pattern, URL or description). It also decodes content-part output into text.
+Per [`ADR-2026-11-20-harness-interaction-contract.md`](ADR-2026-11-20-harness-interaction-contract.md) D5, as amended by [`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md) (Accepted 2026-12-02), every surface that renders harness output follows the same rules: the TUI host watch, session views, inboxes and any web client. A surface renders the `present` block each item carries (title, one-line summary, icon token, tone, emphasis, collapse default, group key, fold role, formatted meta, spoken form) and the groups, turn folds and rows the view serves. It never derives a label, pairs a call, folds a group or classifies a tool itself, and it carries no tool table. Numbers use the record's one formatting rule (`850 ms`, `1.2 s`, `+A −D`); a surface may change only digit grouping and separators for locale. A surface decodes tolerantly: an unknown kind, enum value or field never fails a page. A session has one page with four lenses, Conversation, Terminal, Inspect and Recording, all projected from one durable event stream.
 
 1. A call and its result are one row, paired by item id only, never by name or adjacency.
 2. Progress never creates a row. It advances the item's activity indicator, one spinner frame per fresh tick. The indicator freezes when ticks stop, never animates on replay, and names the running tool. Plain output stays stable across ticks.

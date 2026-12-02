@@ -9,8 +9,13 @@ amends: ADR-2026-09-28-agent-request-dispatches-a-card.md, ADR-2026-06-03-batch-
 # ADR-2026-11-02 — Stages, roles and stage cards: one process model for the 1.0 wire
 
 **Status:** Accepted (2026-11-03, product-owner acceptance of the decisions of
-2026-11-02). Architecture only; nothing in it is built. The edits under "Affected
-documents" landed in the accepting commit, OSS side first.
+2026-11-02). Built: the runner applies outcome transitions (`runner/stage_outcome.go`)
+and carries the 1.0 stage wire (`stagewire/`), and a control plane implements the stage
+model, its cascade and status mapping, so far for one tracker provider. The edits under
+"Affected documents" landed in the accepting commit, OSS side first.
+**Amended 2026-12-02:** D9.3 and its ruling below. A work item held by the control plane
+rather than a tracker may carry a stage; the stage's transitions are applied by the
+control plane and move no tracker status.
 **Date:** 2026-11-02
 **Boundary:** shared. This record is OSS-canonical for the execution-layer contract:
 the stage, its seven roles, stage cards, outcome transitions, the tracker status
@@ -291,9 +296,11 @@ BatchWorkItem {
    release together, because the embed surface couples them. The control plane adds
    the new fields first and keeps sending the legacy ones until the new binaries run
    on every host; the legacy fields are removed after that.
-3. **Stage is optional.** A run with no tracker work item (an interactive dispatch,
-   an ad-hoc agent request) omits `stage` and carries no `transitions`. The card
-   contract alone decides completion, and no tracker status moves.
+3. **Stage is optional.** A session with no work item omits `stage` and carries no
+   `transitions`. The card contract alone decides completion, and no tracker status
+   moves. A work item held by the control plane rather than a tracker may carry a
+   stage; the control plane applies its transitions and writes no tracker status
+   (amended 2026-12-02).
 4. **Batch work gets its own discriminant.** `BatchWorkItem` carries `batchKind`
    instead of riding the retired `workType`. This amends
    `ADR-2026-06-03-batch-work-type-category.md`: its batch handlers register and are
@@ -434,8 +441,9 @@ other.
 
 These were open in the first draft and are now decisions:
 
-1. A run with no tracker work item omits `stage`; the card contract alone decides
-   completion, with no transitions (D9.3).
+1. A session with no work item omits `stage`; the card contract alone decides
+   completion, with no transitions (D9.3; amended 2026-12-02 for work items held by the
+   control plane).
 2. Batch work carries `batchKind`, not `workType` (D9.4).
 3. Kit-detected skills are repository skills under the `repoSkills` policy (D8.3).
 4. The Codex skill location was left to an implementation spike. The spike is done

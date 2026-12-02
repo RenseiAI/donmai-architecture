@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> **Syntax superseded at the next format version** by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) D4 (accepted 2026-12-02): CEL replaces the Handlebars forms, and outcomes are read as `steps.<id>.outputs.<outcome>`. The typed-reference intent of this record stands, and `workflow/v2` keeps this syntax until the format cut.
+
 **Date:** 2026-04-28
 
 **Authors:** Mark Kropf + post-foundation audit (continuation of session db959ae0)

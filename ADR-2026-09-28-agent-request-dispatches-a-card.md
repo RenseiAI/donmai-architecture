@@ -10,6 +10,7 @@ split: sibling-extensions
 **Status:** Accepted (product-owner acceptance, 2026-09-28). **D4 superseded, and
 D1.3, D2.2, D2.4 and D3 amended, 2026-11-03** by
 [`ADR-2026-11-02-stages-roles-and-stage-cards.md`](ADR-2026-11-02-stages-roles-and-stage-cards.md).
+**D5 amended 2026-12-02** by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) D2: a parameter's base is a preference, not a ceiling. A caller may raise a quantity up to the nearest ceiling set at a higher level (clamped beyond it); a capability or control beyond the ceiling is refused; security settings only tighten.
 **Date:** 2026-09-28
 **Boundary:** shared (OSS-canonical here: the `agent.request` input contract, card
 resolution and binding, the split between what a card owns and what a workflow

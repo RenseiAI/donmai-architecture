@@ -6,6 +6,8 @@ split: sibling-extensions
 
 # ADR-2026-06-20-externally-delivered-nodes
 
+> **Amended 2026-12-02 by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) D1.** The delivered `node` block is a node specification, the same document built-in nodes use, with effect, sensitivity and portability classes; node identity is `publisher/package.node@major`.
+
 **Date:** 2026-06-20 (canonical half authored 2026-08-04)
 **Related:**
 - [015-plugin-spec.md](015-plugin-spec.md) — the verb registry this ADR extends with the `node` block

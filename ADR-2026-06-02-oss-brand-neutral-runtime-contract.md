@@ -6,7 +6,7 @@ split: sibling-extensions
 
 # ADR-2026-06-02-oss-brand-neutral-runtime-contract
 
-**Status:** Accepted
+**Status:** Accepted. **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D5, which completes this record: the remaining closed-brand residue in the open binary (an embedder launchd label constant, a closed-brand event type, org and project header names, the daemon `User-Agent`, and the retired `AF_*` fallbacks) is removed.
 **Date:** 2026-06-02
 **Boundary:** shared (cross-cutting; canonical here, mirrored stub in `rensei-architecture`)
 **Authors:** Claude (Opus 4.8) + Mark Kropf

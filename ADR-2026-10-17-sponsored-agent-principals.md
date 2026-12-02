@@ -85,6 +85,10 @@ amendments to the canonical texts that bind it.
    reactivated; a new one is created instead.
 6. **Never across orgs.** The principal, its grants and its sessions belong to one
    org.
+7. **One live holder** (added 2026-12-01 by
+   [`ADR-2026-12-01-session-identity-and-coordination-contract.md`](ADR-2026-12-01-session-identity-and-coordination-contract.md) D5 rule 4). A role a principal holds, such as a coordinator, has at most
+   one live holder. A principal scales by delegating to child sessions. A handover to
+   a nominated successor is the one exception.
 
 ### D2 — One explicit grant set
 

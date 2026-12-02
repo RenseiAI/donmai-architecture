@@ -30,6 +30,8 @@ verbatim.)
 > platform corpus's mirrored stub), D3 rules 2 and 6, and the "service identity"
 > alternative carry the amendment. Nothing else in this record changes.
 
+> **Extended 2026-12-02 by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) D2 and D3.** Beside R1's constraint chain sits a preference chain (the narrowest level that sets a value wins); parameters may be metered per level or per subject, with windows; the chain of levels is data. **D1 rule 7 is amended:** a caller's typed parameter above the workflow default is a preference honoured up to the nearest ceiling, and a capability over the ceiling is still refused. R1 to R4 (the synchronized region) are unchanged.
+
 ## Context
 
 A control plane that lets one agent start another has to answer four questions,

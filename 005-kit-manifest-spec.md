@@ -117,7 +117,7 @@ path, digest, size, and portable mode. See
 `ADR-2026-07-10-deterministic-kit-packages-and-command-composition.md`.
 
 ```toml
-api = "rensei.dev/v1"
+api = "donmai.dev/v1"
 
 [kit]
 id = "spring/java"
@@ -269,6 +269,8 @@ capabilities = [
 The schema is open along well-defined extension points (additional `provide.*` arrays, custom `detect` checks via `exec`). Adding a new contribution type requires bumping `api`; consumers verify they understand it before activating.
 
 ### Manifest `api` revisions
+
+> **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D2: the field is renamed `apiVersion` (readers accept `api` during the migration window), and the legacy closed spelling of `v1` is read during that window and never written.
 
 Each revision is named by the manifest's `api` value. A consumer that does not
 understand a revision rejects the manifest; it never half-applies it. The
