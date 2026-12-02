@@ -1,8 +1,10 @@
 # 016 — Workflow Engine
 
 **Status:** Reference (accepted grammar; implementation status is runtime-specific)
-**Last updated:** 2026-09-07
+**Last updated:** 2026-12-02
 **Related:** `001-layered-execution-model.md`, `015-plugin-spec.md`, `013-orchestrator-and-governor.md`, ADR-2026-04-27.
+
+> **Amended 2026-12-02** by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) (one node specification, one parameter system, CEL, immutable versions) and [`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md`](ADR-2026-12-01-open-core-line-for-the-workflow-engine.md) (the single-player executor and the portable profile). Where this document and those records disagree, the records win. The grammar below is `workflow/v1` and `workflow/v2`; the node specification, CEL and digests arrive with the next format version (`apiVersion: donmai.dev/v3`) and are added under today's grammar first.
 
 ## Why this exists
 
@@ -107,7 +109,7 @@ spec:
 
 ## Node taxonomy
 
-Four types. The engine never invents a fifth without a major version bump.
+Five closed structural categories: `trigger`, `condition`, `action`, `gate` and `control` (parallel, loop, map, call and wait). A sixth needs a grammar major version (`ADR-2026-12-01-engine-contracts.md` D1.2). Every node, built-in or delivered by a plugin, is defined by one node specification carrying an effect class, a sensitivity class and a portability class (D1).
 
 ### `trigger`
 
@@ -132,7 +134,7 @@ Trigger-step nodes in `spec.steps[]` reference these by id. Multiple triggers pe
 - **Card resolution.** `card` is a slug, a display name or a scoped card reference, resolved by the control plane over the cards the caller may dispatch into the project (published, non-deprecated, visible to the project, inside the registration's allowed cards). The narrowest scope wins; a tie or a miss is a typed refusal whose candidates come only from that set. There is no default card, and a version-1 body (`workType`, or no `card`) is refused, never translated.
 - **Card binding.** A dispatch workflow is *card-parameterised* when its invoke node binds its agent through the one exact expression naming the admitted card. Admission resolves the card before the run and stamps it (id, version, digest, completion contract, inputs), with the stage the work item is in when there is one, beside the workflow admission; the executor refuses a card binding admission did not stamp. The stage a run executes is the stage its work item is in, never a label on the card; a request with no work item runs with no stage, and its card contract alone decides completion (`ADR-2026-11-02-stages-roles-and-stage-cards.md` D9.3, D13).
 - **Card versus workflow.** The card owns prompt, tool lists (tighten-only at the workflow scope), skills, capability flags, declared inputs and a completion contract; it carries no work type or stage label. The workflow owns budget, placement and delivery as visible node configuration. Model selection resolves node pin, then the stage-card selection, then the stage default, then the project, org and system defaults (`ADR-2026-11-02` D7). A workflow declares at publication the bounded union of completion contracts it handles; each maps verdicts to the four outcomes (`success`, `failure`, `blocked`, `close`), and the move for an outcome is the stage's resolved transition, never a tracker status (`ADR-2026-11-02` D5 supersedes the `advance` / `reject` / `none` stage moves). A workflow bound to one card has that card's contract as its union.
-- **Parameters.** `paramsSchema` declares install parameters (stored per project) and the `callerSettable` call parameters passed in `params`, which also carries the card's declared inputs. Each parameter resolves call value → install value → node-configuration default → inherited default; the value without the call is its *base*. Limits only lower from the base, sets only narrow, posture only adds denies, and a selection parameter chooses only within what its base permits (a pinned base permits only itself). Loosening is refused, never clamped. No parameter names an `executionSecurity` dimension, credentials are never parameters, and placement and stage behaviour are install-only.
+- **Parameters.** `paramsSchema` declares install parameters (stored per project) and the `callerSettable` call parameters passed in `params`, which also carries the card's declared inputs. Each parameter resolves call value → install value → node-configuration default → inherited default; the value without the call is its *base*. *Amended 2026-12-02 (`ADR-2026-12-01-engine-contracts.md` D2):* a parameter's base is its preferred value, not a ceiling. A caller may raise a quantity above the base up to the nearest ceiling set at a higher level; a quantity over the ceiling is clamped with a visible note. A capability or control beyond the ceiling is refused with a typed error, and security settings only tighten. A selection parameter chooses only within what its constraints permit. No parameter names an `executionSecurity` dimension, credentials are never parameters, and placement and stage behaviour are install-only.
 - **Selection.** Every dispatch runs through an installed, active dispatch workflow; automatic provisioning installs an ordinary visible workflow, and there is no compiled-in path. A project may carry several dispatch workflows and has exactly one default. A workflow matches when it is active, card-parameterised or bound to the resolved card, selectable by the caller, has the card's contract in its union, and has no parameter keys colliding with the card's inputs. Selection: an explicit matching `workflow` (a non-matching one is refused, never falls back), else the default if it matches, else the only match, else a typed refusal listing the matches.
 - **Refusals** are the closed `AgentRequestRefusalCode` enum listed in `002` § "RequesterProvider — inbound contract".
 
@@ -187,7 +189,7 @@ Side-effect node. Invokes a plugin verb. Outputs feed downstream nodes.
   next: [await_completion]
 ```
 
-The verb's `sideEffectClass` (`read-only` / `external-write` / `internal-only` per `015`) drives policy hooks — e.g., a tenant policy may require human approval before any `external-write` verb in a regulated environment.
+The node's **effect class** (`pure`, `read`, `internal-write`, `external-write`, `agent-dispatch`, `suspend`; `ADR-2026-12-01-engine-contracts.md` D1.3) drives retries and policy hooks: `external-write` and `agent-dispatch` nodes get no automatic retry unless they declare an idempotency key, and a tenant policy may require human approval before any `external-write` node. The older `sideEffectClass` values map to it (`read-only` → `read`, `internal-only` → `internal-write`).
 
 ### `gate`
 
@@ -219,16 +221,15 @@ This is meaningful: the workflow author can read the verb id and know both *who 
 
 ## Compilation contract
 
-Workflow Definitions go through a compile pass before deploy. The engine validates:
+Workflow Definitions go through one validator before publish, used by the editor, the command line, CI and the runtime alike (`ADR-2026-12-01-engine-contracts.md` D1, D4). It checks:
 
-1. **Plugin presence** — every plugin in `requires` is installed and enabled.
-2. **Verb resolution** — every `config.action` resolves to a registered verb at the pinned version.
-3. **Schema validation** — templated inputs (Handlebars `${...}` against the trigger payload + step outputs) match the verb's input schema.
-4. **Branch enums** — for switch conditions, declared `cases` are members of the verb's output enum.
-5. **Topology** — DAG (no cycles), every step reachable from at least one trigger, terminal steps don't claim non-existent next-step ids.
-6. **Inter-node output piping and type compatibility (W1)** — in `workflow/v2`, references to upstream node outputs are resolved against the graph. Unknown node references are errors; when an output schema is declared, an unknown field is a diagnostic and declared source/consumer types must be compatible. Untyped outputs remain permissive.
-7. **Scope** — provider scope (`002`) admits the workflow's tenant/project; plugins with insufficient scope reject installation.
-8. **Provider-enabled gating** — every verb's owning provider (the prefix segment of the verb id, e.g., `linear` in `linear.agent_session.acknowledge`) must be registered AND enabled in the workflow's bound tenant/project. A workflow that references `linear.*` verbs against a GitHub-Issues-bound subscription fails to publish. This is the compile-time enforcement of `ADR-2026-05-10-native-rich-providers.md`.
+1. **Node resolution** — every step resolves to a node specification at the pinned major, and every provider in `requires` is installed and enabled for the workflow's tenant and project (provider-enabled gating, `ADR-2026-05-10-native-rich-providers.md`).
+2. **Inputs** — each input is a literal or one CEL expression, type-checked against the node's input schema, the upstream steps' outcome schemas, the trigger schema and the declared parameters. A reference to a step that is not upstream is an error.
+3. **Outcomes** — switch cases and outcome ports are members of the node's declared outcomes.
+4. **Topology** — no cycles, every step reachable from a trigger, no edge to a missing step.
+5. **Expression cost** — the static CEL cost limit and the comprehension nesting cap; both are parameters, never constants.
+6. **Scope** — provider scope (`002`) admits the workflow's tenant and project.
+7. **Deprecation and portability** — a node past its `deprecatedAfter` date is refused; for a portable workflow, every step must be effectively `portable` (`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md` D2).
 
 Failed compilation produces structured errors with line numbers (when YAML) or node ids (when authored via React Flow). The "if it compiles, it runs" property is intentional inheritance from WEFT.
 
@@ -238,7 +239,7 @@ Failed compilation produces structured errors with line numbers (when YAML) or n
 
 Sessions and workflows run for minutes to days. Crashes happen. Re-orchestration must not double-effect.
 
-The engine persists **every step output** to its durable execution store (`stepExecutions` table, memoized by `(workflowRunId, stepId, attempt)`). The store and transport are implementation-specific. On orchestrator restart, the engine resumes by replaying memoized outputs and re-invoking only steps not yet complete.
+The engine persists **every step output** to its durable execution store, memoized by `(session, step, retry)`. The store and transport are implementation-specific. On restart, the engine resumes by replaying memoized outputs and re-invoking only steps not yet complete. This is a requirement on each runtime, not a claim that one ships: for the portable profile the open single-player executor meets it with its local journal, and a hosted runtime meets it its own way (`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md` D4).
 
 For gate nodes specifically:
 
@@ -380,25 +381,27 @@ config:
 - The engine validates references and declared type compatibility at compile time (W1).
 - `{{ trigger.* }}` is shorthand for a trigger output and remains valid for runtime-typed trigger payloads.
 
-The accepted canonical choice and migration guidance are recorded in `ADR-2026-04-28-workflow-piping-uses-nodes.md`. The v1 form `{{ trigger.data.* }}` continues to work unchanged; it is not silently reinterpreted as an implementation-specific v1.1 carrier. Platform-specific validator and deployment details belong in the platform extension; this grammar section does not claim an OSS release from platform evidence.
+The accepted canonical choice and migration guidance are recorded in `ADR-2026-04-28-workflow-piping-uses-nodes.md`.
+
+**Next format version: CEL** (`ADR-2026-12-01-engine-contracts.md` D4). A field is a literal or `"= <cel>"` and keeps its CEL type; a string field may interpolate `"text {{ <cel> }} text"`. Namespaces are `trigger`, `event`, `steps.<id>.outputs.<outcome>`, `params`, `session`, `item` and `index` inside `map`, and `state` inside loops. There is no environment, clock or randomness, and secrets never appear in expressions. The Go reference checker is the checker of record; every evaluator passes one shared vector suite. The Handlebars forms above are converted at the format cut. The v1 form `{{ trigger.data.* }}` continues to work unchanged; it is not silently reinterpreted as an implementation-specific v1.1 carrier. Platform-specific validator and deployment details belong in the platform extension; this grammar section does not claim an OSS release from platform evidence.
 
 ## Versioning
 
-Three layers of versioning compose:
+Versions are immutable and identified by digest (`ADR-2026-12-01-engine-contracts.md` D1.1, D5).
 
 ### 1. Engine `apiVersion`
 
-`workflow/v1` remains the grammar named by this OSS corpus and its accepted ADRs. `workflow/v2` is the accepted grammar that adds inter-node output piping, declared output schemas, and the corresponding reference/type validation. An implementation may expose an additional versioned carrier such as `v1.1`; that carrier is implementation-specific and is not silently substituted for the corpus's `workflow/v1`. The `apiVersion` identifies the document grammar; implementation release status is tracked by the implementation that consumes it.
+> **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D2: the `workflow/v3` cut declares `apiVersion: donmai.dev/v3`, `kind: Workflow` and, for portable files, `profile: portable/1`. A composing control plane may define a superset under its own domain and reads the open spelling.
 
-Engine version bump policy: patch (input-compatible), minor (additive), major (breaking; requires verb-version pinning and deprecation window). Major bumps run multiple `apiVersion` workflows simultaneously during a deprecation window — when the field is exercised at scale.
+`workflow/v1` and `workflow/v2` are today's grammars; `workflow/v2` adds inter-node output piping, declared output schemas and their validation. An implementation-specific carrier such as `v1.1` is never silently substituted for `workflow/v1`. The next format version is `apiVersion: donmai.dev/v3`, `kind: Workflow`; a portable workflow also declares `profile: portable/1`. A breaking format change runs old and new side by side for a deprecation window and ships with a converter.
 
-### 2. Workflow Definition `metadata.version`
+### 2. Published versions and digests
 
-Per-workflow internal version. Edits bump it. Gate event subscriptions and durable run state are pinned to a specific workflow version — in-flight runs continue on their pinned version even when the workflow definition is edited.
+A version's identity is the SHA-256 of its canonical JSON (RFC 8785), excluding layout. Drafts are mutable and never reached by a trigger or call; a published version is never edited in place. Publishing resolves node majors, sub-workflows, templates and agent cards into a lockfile stored with the version. A session pins the workflow digest and the lockfile digest, so in-flight sessions keep their version when the definition changes. A moving reference (`stable`, `latest`, an environment) is an alias resolved at admission and recorded.
 
-### 3. Plugin verb pinning
+### 3. Node versions
 
-Workflows reference verbs as `<plugin>@<major>:<verb>`. See `015` versioning section. The engine refuses to compile workflows whose pinned verb version is past its deprecation date.
+A node's identity is `publisher/package.node@major`. A minor or patch release must pass a mechanical schema diff; a new major is a new identity that runs beside the old one. Deprecation carries `successor` and `deprecatedAfter`, and `migrations` converts configuration from the previous major with a CEL expression. The validator refuses a node past its `deprecatedAfter` date. This replaces the `<plugin>@<major>:<verb>` pin.
 
 ## Topology view (cross-link)
 
@@ -408,19 +411,19 @@ Detail in `013-orchestrator-and-governor.md`. Worth knowing here: the engine emi
 
 ## OSS vs SaaS responsibilities
 
-| Concern | OSS | SaaS |
-|---|---|---|
-| Workflow grammar (`apiVersion: workflow/v1` and `workflow/v2`) | ✅ owns and ships the shared contract | consumes/extends |
-| YAML parser + AST | ✅ owns | consumes |
-| Compile-time validation | ✅ ships | inherits |
-| Durable execution runtime | ✅ ships (sqlite + in-process) | ✅ ships (Postgres + Redis pubsub) |
-| Workflow registry | ✅ ships local | ✅ ships hosted |
-| React Flow designer | ❌ (TUI only) | ✅ owns |
-| Workflow marketplace | ❌ | ✅ owns |
-| Cross-tenant workflow templates | ❌ | ✅ owns |
-| Migration tooling for apiVersion bumps | ✅ ships | inherits |
+Per `ADR-2026-12-01-open-core-line-for-the-workflow-engine.md`: the open layer is the single-player engine; a hosted control plane is the multiplayer one.
 
-The OSS corpus owns the shared contract and ships a usable local validation and runtime path that can operate without a SaaS control plane. A hosted implementation may add a visual designer, marketplace, and multi-tenant administration; those additions do not change the shared grammar. The responsibility rows above are normative; platform deployment evidence alone does not establish that a particular OSS release includes a given implementation revision.
+| Concern | Open layer | Hosted control plane |
+|---|---|---|
+| Grammar, node specification schema, CEL conventions | ✅ owns and ships | consumes and extends |
+| Offline validator (Go) and its fixtures | ✅ ships | its own validator passes the same fixtures |
+| Single-player executor for the portable profile, with a local journal and local triggers | planned (after the next format version freezes) | — |
+| Golden-session corpus | ✅ owns | runs it in CI |
+| Full-profile runtime, designer, settings cascade, coordination primitives, approvals queue, environments and promotion | ❌ | ✅ owns |
+| Node package registry, signing, mounting, marketplace, cross-tenant templates | ❌ (compiled-in nodes only) | ✅ owns |
+| Migration tooling for format versions | ✅ ships the converter for portable files | ✅ converts stored workflows |
+
+No row may claim an open implementation that does not exist. The open layer defines only interfaces it implements; hosted features are specified in the platform corpus.
 
 ## Open questions
 

@@ -439,3 +439,18 @@ Seams are discovered, not designed. Expect this doc to grow.
 ## Explicit protocol adaptation reference
 
 The [explicit-protocol and Responses ADR](ADR-2026-10-01-explicit-endpoint-protocol-and-responses-surface.md) extends seams 13/14: the actual harness/version receives the same compatible endpoint protocol selected before credential delivery. The Responses gateway codec uses the existing canonical IR and token/policy/cost lifecycle, and refuses unrepresentable semantics. Interactive provider configuration must not silently rewrite Chat to Responses. Accepted architecture is not an implemented adapter, executed conformance evidence, release or live admission.
+
+## Seam 15 — Peer coordination versus A2A transport (2026-12-01)
+
+**Problem:** Sessions message each other over A2A v1 under the coordination contract
+([`ADR-2026-12-01-session-identity-and-coordination-contract.md`](ADR-2026-12-01-session-identity-and-coordination-contract.md)). That traffic is easy to confuse with the two A2A uses above.
+
+**Cooperation:** Peer coordination is a third direction. It is not an outbound A2A
+sandbox (Seam 3: the engine sends work to a remote peer), and it is not an inbound
+requester (Seam 12: an outside agent asks for work). It is sessions telling, asking and
+handing over to each other through one coordination service, addressed by the contract's
+grammar, with delivery statuses per recipient. A message never admits work; starting a
+session stays an admission (Seam 13).
+
+**Bug class prevented:** routing a peer message through the dispatch path, or treating a
+remote A2A sandbox as a peer that can be told or asked.

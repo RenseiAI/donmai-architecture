@@ -1,8 +1,11 @@
 # 015 — Plugin Spec
 
 **Status:** Reference (initial draft)
-**Last updated:** 2026-04-27
+**Last updated:** 2026-12-02
 **Related:** `001-layered-execution-model.md`, `002-provider-base-contract.md`, `016-workflow-engine.md`, `005-kit-manifest-spec.md`, ADR-2026-04-27.
+
+> **Amended 2026-12-02** by [`ADR-2026-12-01-open-contract-names-and-versions.md`](ADR-2026-12-01-open-contract-names-and-versions.md) D2: every manifest is versioned by the pair (`apiVersion`, `kind`); open kinds use `donmai.dev/vN`; `engines` names the open runtime, and a closed runtime may add its own key. Node specifications are `kind: NodeSpec`.
+> **Amended 2026-12-02** by [`ADR-2026-12-01-engine-contracts.md`](ADR-2026-12-01-engine-contracts.md) and [`ADR-2026-12-01-open-core-line-for-the-workflow-engine.md`](ADR-2026-12-01-open-core-line-for-the-workflow-engine.md). A verb's `node` block becomes a **node specification** (engine contracts D1), the same document built-in nodes use; `sideEffectClass` becomes the effect class; `idempotencyKey` becomes a CEL expression; node identity and versioning follow D1.1. Where this document and those records disagree, the records win.
 
 ## Why this exists
 
@@ -219,9 +222,12 @@ interface VerbDeclaration {
 
   sideEffectClass: 'read-only' | 'external-write' | 'internal-only'
                                        // policy hooks attach to side-effect classes
+                                       // superseded by the node specification's effect
+                                       // class: read-only → read, internal-only →
+                                       // internal-write, external-write unchanged
 
-  idempotencyKey?: string              // expression evaluated against input
-                                       // used by the workflow engine to dedupe
+  idempotencyKey?: string              // a CEL expression over the inputs; the executor
+                                       // passes a stable (session, step, retry) key
 
   // For gate verbs
   eventSubscription?: string           // pipe-delimited event type ids
@@ -249,6 +255,8 @@ This is the discipline none of the surveyed ecosystems enforce, and they all suf
 **Reserved generic prefixes.** The registry additionally rejects verb ids whose plugin segment matches a Provider Family name (`tracker`, `vcs`, `sandbox`, `workarea`, `agent-runtime`, `deployment`, `agent-registry`, `kit`, `requester-provider`). Verbs are *provider-shaped*, not *family-shaped* — `linear.comment.create` and `github_issues.comment.create` are correct; `tracker.comment.create` is not. This prevents accidental lowest-common-denominator drift across Provider Families and is the registry-side enforcement of `ADR-2026-05-10-native-rich-providers.md`.
 
 ### Node-surfacing metadata
+
+*Amended 2026-12-02:* the `node` block is a node specification (`ADR-2026-12-01-engine-contracts.md` D1), carrying effect, sensitivity and portability classes; the fields below map onto it.
 
 A verb that carries a `node` block **is** a workflow node — the locus rule from
 `ADR-2026-05-03`. Without the block the verb is invokable but never appears on the
@@ -354,6 +362,8 @@ Pause/resume happens at the plugin level, not per-capability. A disabled plugin'
 
 ## Versioning
 
+*Amended 2026-12-02 (`ADR-2026-12-01-engine-contracts.md` D1.1, D5):* a node's identity is `publisher/package.node@major`; a minor or patch release must pass a mechanical schema diff; a new major is a new identity; a published version is identified by its digest, and a workflow's lockfile pins node majors. The `<plugin>@<major>:<verb>` form below is the earlier pin and is replaced at the next format version.
+
 Plugins ship as semver. Workflow Definitions reference plugins by id + major version pinning:
 
 ```yaml
@@ -453,16 +463,17 @@ A Kit is a specialized Plugin — its manifest emphasizes `[provide]` blocks (to
 
 | Concern | OSS | SaaS |
 |---|---|---|
-| Plugin manifest schema + parser | ✅ owns | consumes |
-| Manifest validation (signature, semver, namespace) | ✅ ships | inherits |
+| Plugin manifest and node specification schemas | ✅ owns | consumes |
+| Manifest validation (semver, namespace, schema diff) | ✅ ships | inherits |
 | Project-local plugin discovery | ✅ ships | inherits |
-| Bundled core plugins (linear, donmai) | ✅ ships | inherits |
-| Verb registry (in-process) | ✅ ships | inherits |
-| Hosted plugin registry | ❌ | ✅ owns (`registry.donmai.dev`) |
-| Plugin signing CI + provenance | partial (sigstore) | full (sigstore + tenant allowlist + attestation chain) |
+| Compiled-in nodes of the portable profile | planned (with the single-player executor) | inherits |
+| Node package contract-test kit | ✅ ships | inherits |
+| Hosted plugin registry, mounting and signing | ❌ | ✅ owns |
 | Multi-tenant install management | ❌ (single-tenant) | ✅ owns |
 | Plugin marketplace UX | ❌ | ✅ owns |
 | Per-tenant plugin policy | ❌ | ✅ owns |
+
+Per `ADR-2026-12-01-open-core-line-for-the-workflow-engine.md`, the open layer loads compiled-in nodes only; mounting packages at run time is hosted.
 
 OSS users can install plugins from local manifests or any registry their config points at. SaaS tenants get the curated registry, the marketplace UX, multi-tenant install isolation, and policy controls.
 

@@ -73,6 +73,12 @@ Instruction composition has four separately owned layers:
 4. **User turn** — the task prompt plus ordered prepend/append amendments. A
    user-turn amendment cannot be silently promoted into system/base authority.
 
+> **Amended 2026-12-02 (provider policy).** When the base layer is replaced by a lean
+> prompt profile, the `ReplacementAuthorizationRef` names the provider policy version
+> digest and entry that allowed it. Each harness declares its prompt deliveries
+> (append, replace) per login type, with fixture evidence; a replace with no declared
+> delivery for the session's login type is refused before spawn.
+
 ```ts
 type BaseInstructionStrategy = 'preserve' | 'append' | 'replace'
 type UserPromptPosition = 'prepend' | 'append'

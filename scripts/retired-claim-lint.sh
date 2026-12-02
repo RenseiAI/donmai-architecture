@@ -64,6 +64,7 @@ RULES=(
   'WRITE_TIME_WEAKENING_REFUSED%[Ww]eakening is refused at write time|execution_security_weakening_refused%ADR-2026-10-05 D1/D6%A write-time refusal of a level weaker than the inherited one; any scope stores any level and the strongest is effective'
   'PRESERVE_DIRS_HOST_CACHE%preserve_dirs *= *\[[^]]*"~/%ADR-2026-10-08 dependency stores D1%A host-global preserve_dirs cache; host caches are kit-declared dependency stores, never shared read-write'
   'CLONE_STRATEGY_SETTING%cloneStrategy: *(shallow|full|reference-clone)|clone-from-existing-local-mirror%ADR-2026-10-08 D10%A per-project clone strategy; it never had a reader, and the repository keeper seeds every mutable repository'
+  'PRESENT_SECOND_IMPL%second-language implementation that passes|copies the vector file verbatim%ADR-2026-12-01 presentation computed once P1%A hand-kept second-language presentation twin pinned by a copied vector file; tables are generated from one spec and tool-item procedures exist only in Go'
 )
 
 # ---- Parse args ----

@@ -266,6 +266,12 @@ starts: no observation or policy change stops, pauses or preempts running work.
 > warning, a policy change or an observation never starts one, so the rule above
 > still holds.
 
+> **Amended 2026-12-02 by
+> [`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md).**
+> Two more triggers exist: the session's own request (`self`) and its own context
+> ceiling (`context-policy`). Both fire only at a safe point, with no turn or tool call
+> in flight, so no running session is preempted and the rule above still holds.
+
 The daemon applies viability and selection again at claim, using what it
 knows. A control plane pushes the claiming tenant's effective host-record
 policy over the host-mutation channel. The daemon applies the more restrictive

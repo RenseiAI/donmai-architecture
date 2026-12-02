@@ -43,6 +43,21 @@ settings.
 > a move fixture per adapter and per mode (D8.4). A PTY adapter normalizes a
 > transcript read at a stop into the same D4 event kinds (D3.3).
 
+> **Amended 2026-12-02 by
+> [`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md).**
+> D1: the working-state summary ask uses `steer`, never a system-prompt edit. A move
+> reads the provider policy switches `append`, `hook_context` and `lean_profile` per
+> candidate for how the successor's instructions and briefing are delivered.
+
+> **Amended 2026-12-02 by
+> [`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md).**
+> D4: item statuses gain `waiting` and `cancelled` and a separate `nonExecution`
+> reason; item kinds and fields are added (its P3). D5: superseded on where
+> presentation is computed: the runner computes it once and sends it with each item,
+> the tables and templates are one generated open spec, and no second-language twin
+> is kept; rendering rules 1 to 6 stand as properties of the present block. D7: the
+> output suite becomes the documented adapter conformance kit (its P9).
+
 ## Context
 
 A harness is the agent loop the runner drives: a CLI or app-server such as Claude Code,
@@ -134,6 +149,10 @@ Each interaction verb is declared by capability and is never inferred:
 A verb the harness lacks returns the existing typed unsupported error. It never degrades
 silently: an `interrupt` without native support is refused, not turned into `stop`.
 
+*Note, 2026-12-01:* coordination delivery uses `steer` for a busy session and `start` or
+`resume` for an idle one, and adds no verb
+([`ADR-2026-12-01-session-identity-and-coordination-contract.md`](ADR-2026-12-01-session-identity-and-coordination-contract.md) D4).
+
 ### D2 — Normalized instructions and the translation report
 
 `agent.Spec` keeps its execution knobs and gains an `Instructions` block of harness-neutral
@@ -155,6 +174,15 @@ A required instruction that comes back `unsupported` fails admission before spaw
 the report in the error. An optional one runs and is reported. The report is
 deterministic and is computed without starting the harness, so a control plane can show
 it before dispatch.
+
+> **Amended 2026-12-02 (provider policy).** The launch spec gains a `providerPolicy`
+> block: a policy version digest and the effective value of each provider-terms switch
+> for the session (key provider × harness × login type). The runner applies
+> only what the block allows, after narrowing it with its local policy file, and never
+> rewrites a request in transit. `lean_trim` is rendered through `toolPolicy` and the
+> harness's own section options; a lean prompt profile (the provider's published
+> prompt with named sections removed, identified by digest and pinned to a harness
+> version range) gets its own line in the translation report.
 
 ### D3 — Effective-settings echo
 
@@ -210,7 +238,7 @@ normalized stream:
 - decoding of content-part tool output into text.
 
 `testdata/vectors.json` pins these rules. A second implementation in another language (a
-web client) copies the vector file verbatim and must pass it. The rendering rules are
+web client) `copies the vector file verbatim` and must pass it. The rendering rules are
 normative for every operator surface (`014`):
 
 1. A call and its result are one row, paired by item id only, never by name or adjacency.

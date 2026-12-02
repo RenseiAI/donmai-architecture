@@ -12,6 +12,17 @@ split: sibling-extensions
 **Boundary:** shared. This file is the canonical ADR. `rensei-architecture` carries a `status: Mirrored` stub and a platform-only companion ADR.
 **Authors:** agent:claude (Fable 5.2), for the product owner
 
+> **Amended 2026-12-02 by
+> [`ADR-2026-12-01-session-moves-context-rollover-and-working-state.md`](ADR-2026-12-01-session-moves-context-rollover-and-working-state.md).**
+> D7: the closed trigger list gains `context-policy` (a context ceiling crossed at a safe
+> point) and `self` (the session's own request, through the handover verb `succeed`), and
+> D7.1 is restated (its D1). D4: the briefing may carry one attributed agent-written
+> working-state summary revision, in a Working state part after Goal (its D2). D6:
+> rollover prefers the login with the most headroom and every move reads the provider
+> policy switches (its D3). D2: every proposal and move record carries the cache delta
+> in weighted tokens, which ranks and never gates (its D4). `succeed` for a
+> runner-controlled predecessor follows D2's order (its D5).
+
 ## Context
 
 A session is bound to the host that claimed it, the harness that runs it and the login
@@ -201,13 +212,14 @@ Each successor starts in one of two ways, recorded as its provenance.
 
 **`briefed`** is always available. The successor starts a fresh harness conversation and
 receives a **move briefing** built from the session record. The briefing is
-deterministic: the same record and budget give the same bytes. It is a selection, never
-a model-written summary.
+deterministic: the same record and budget give the same bytes. It is a selection, plus at
+most one attributed agent-written working-state summary revision (amended 2026-12-02).
 
 | Part | Content | Rule |
 |---|---|---|
 | Origin | the predecessor, its harness, the record's completeness level, and where to replay it | always included |
 | Goal | the work item binding and the first operator input | always included, never shortened |
+| Working state | the latest agent-written summary revision, attributed, with its age in turns (amended 2026-12-02) | `mission`, `constraints` and `now` always included; the record wins where they disagree |
 | Latest exchange | the last operator input and the last `final` assistant message | always included |
 | State | the latest `plan` item, the files changed so far (path, change, additions, deletions), the open `interactive_request` if any, the work lost at the stop | always included, from typed events where the record has them |
 | Workarea | repositories, branch, move checkpoint, pull request if any, and what did not cross | always included |
@@ -294,6 +306,10 @@ A `native_import` that the harness does not confirm after start is downgraded to
    `ADR-2026-11-19` S5 to S7 apply to the successor as to any dispatch. A move never
    starts a successor past a billing boundary the tenant's policy disallows.
 7. An empty surviving set refuses the move, loudly and with reasons. It never widens.
+8. **Amended 2026-12-02.** A rollover prefers the login with the most observed headroom,
+   and every move reads the provider policy switches per candidate; the successor keeps
+   its role and can only lose permissions on a new model or provider
+   ({L} D3).
 
 ### D7 — What may start a move
 
@@ -305,9 +321,12 @@ The trigger list is closed.
 | `coordinator` | an agent principal with authority over the session | the same verb a person uses |
 | `host-drain` | the host's operator, through the restart or drain preflight | one move per session; there is no batch move |
 | `provider-refusal` | the session's own runner, on the provider's typed refusal | governed by the login's `onRefusal` policy (below) |
+| `context-policy` | the session's own runner, when the context ceiling is crossed | added 2026-12-02; fires only at a safe point, with a fresh working-state summary |
+| `self` | the session's agent, through the handover verb `succeed` | added 2026-12-02; never auto-approved in a harness's automatic-approval mode |
 
-1. **A healthy session is moved only by an explicit act.** A guard, a warning, a policy
-   change, an observation, a heartbeat gap or elapsed time never starts a move. This
+1. **A healthy session is moved only by an explicit act, by its own request, or by its
+   own context ceiling at a safe point** (amended 2026-12-02). A guard, a warning, a
+   policy change, a host observation, a heartbeat gap or elapsed time never starts a move. This
    keeps `ADR-2026-11-19` G6: effects are not evaluated after the session starts.
 2. **`provider-refusal` is evidence, not prediction.** It fires only when the provider
    refused a request for the account's allowance and the session cannot continue. A
@@ -448,7 +467,9 @@ plane that both hosts report to. The hosted delta is in the platform corpus.
 - **A model-written summary as the briefing.** It costs a model call at the worst
   moment, it is not reproducible, and it can invent state. A selection plus typed state
   plus a reading tool carries more with less risk. A summary may be added later as an
-  optional enrichment.
+  optional enrichment. *Forward note (2026-12-02):* an agent-written summary, written
+  before the move rather than by a model call at the stop, now rides as an attributed
+  part ({L} D2).
 - **Build a briefing from the terminal recording.** A recording is rendered bytes, not a
   conversation. Parsing it would guess at roles and tool calls. Rejected; the adapter
   reads the harness's own transcript instead.

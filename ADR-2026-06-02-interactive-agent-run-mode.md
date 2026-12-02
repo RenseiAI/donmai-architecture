@@ -7,6 +7,8 @@ split: sibling-extensions
 
 # ADR-2026-06-02 — Interactive (non-headless) agent run mode
 
+> **Note 2026-12-02** (per [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md)): "run mode" here reads as "session mode", and an interactive session is the **Interactive** session type. The file name is historical.
+
 > Platform extensions: `rensei-architecture/ADR-2026-06-02-interactive-agent-run-mode-platform-extensions.md`.
 > Driving plan: `runs/2026-06-02-interactive-interviews/00-PLAN.md` (+ `01-CONTRACT-FREEZE.md`).
 

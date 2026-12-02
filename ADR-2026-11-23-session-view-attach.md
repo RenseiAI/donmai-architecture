@@ -13,6 +13,13 @@ edits landed in the accepting commit. Nothing here is built yet.
 **Boundary:** shared. This file is the canonical ADR. `rensei-architecture` carries a `status: Mirrored` stub and a platform-only companion ADR.
 **Authors:** agent:claude (Fable 5.2), for the product owner
 
+> **Amended 2026-12-02 by
+> [`ADR-2026-12-01-presentation-computed-once.md`](ADR-2026-12-01-presentation-computed-once.md).**
+> A3: view items carry the `present` block their producer recorded; the view serves
+> groups and turn folds built from it, and its `session` part gains the session's
+> `row` and the list of available `lenses`. A7: a consumer renders those served
+> blocks, groups, folds and rows, and derives none of them.
+
 ## Context
 
 A client that opens a session wants two things: what the session looks like now, and

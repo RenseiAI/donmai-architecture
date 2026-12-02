@@ -70,6 +70,18 @@ reserved extension point, with the following contract:
    ADR-2026-06-06 D5). The table is LIVING DATA with a named review cadence:
    provider posture has already reversed multiple times in 2026, so the
    architecture treats every entry as reversible without a deploy.
+
+   > **Amended 2026-12-02 (provider policy).** The Class S sanction table is one
+   > switch, `gateway_passthrough`, of a general provider policy table: the key
+   > provider × harness × login type (`subscription`, `own_key`, `metered`, `local`); per switch, three states `forbidden`, `allowed_off`, `allowed_on`, with a
+   > terms part and a platform-support part, the stricter of which binds.
+   > Each switch is reversible data. A control plane's pushed values are a ceiling the
+   > local file may only narrow; standalone, the user's local file governs. The shipped
+   > defaults are per provider and taken from each provider's public terms only, each
+   > cell citing its page and fetch date: allowed where the provider documents the
+   > option and its terms do not prohibit it, and `forbidden` for subscription logins
+   > where a behaviour goes beyond ordinary use and the terms do not address it.
+
 5. **Structural exclusions.** The gateway never reuses a vendor's own OAuth
    client identifiers, never fabricates or disguises client identity or
    fingerprints, never ships anti-detection options, and never pools

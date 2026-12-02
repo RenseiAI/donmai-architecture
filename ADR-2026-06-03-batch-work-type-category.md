@@ -6,7 +6,7 @@ split: sibling-extensions
 
 # ADR-2026-06-03-batch-work-type-category
 
-**Status:** Accepted (2026-06-10). **Amended 2026-11-03** by
+**Status:** Accepted (2026-06-10). **Amended 2026-12-02** by [`ADR-2026-12-01-session-vocabulary.md`](ADR-2026-12-01-session-vocabulary.md): the category is called **service work** in prose; `BatchJobSpec` and `batchKind` keep their names on the internal worker protocol. **Amended 2026-11-03** by
 [`ADR-2026-11-02-stages-roles-and-stage-cards.md`](ADR-2026-11-02-stages-roles-and-stage-cards.md)
 D9.4: the batch discriminant is `batchKind`.
 **Date:** 2026-06-03
