@@ -183,6 +183,8 @@ it before dispatch.
 > harness's own section options; a lean prompt profile (the provider's published
 > prompt with named sections removed, identified by digest and pinned to a harness
 > version range) gets its own line in the translation report.
+>
+> *Pointer, 2026-12-02:* the launch block's wire shape and the runner's behaviour are defined by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) (Proposed); the local narrowing file is not built (its D6); the full edit lands with its acceptance.
 
 ### D3 — Effective-settings echo
 

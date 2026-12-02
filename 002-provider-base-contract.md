@@ -863,6 +863,8 @@ edge (`native_harness | platform_dispatch | a2a | host_cli`). Any harness with
 > tool and section removal), with fixture evidence. These are capability facts a
 > provider may contribute with its own adapter; whether a session may use them is
 > provider policy, carried on the launch spec.
+>
+> *Pointer, 2026-12-02:* the launch block's wire shape and the runner's behaviour are defined by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) (Proposed); the full edit lands with its acceptance.
 
 ## OSS vs SaaS responsibilities
 

@@ -1251,3 +1251,5 @@ terms only. Under a control plane, pushed values are a ceiling the file may only
 narrow; the last push is persisted like observation policy, so a restart never runs
 ungoverned, and an unreadable file fails closed. Behaviour that continues during a
 session (cache keep-alive, wake injection) stops within one heartbeat of a tightening.
+
+> *Pointer, 2026-12-02:* the launch block's wire shape and the runner's behaviour are defined by [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) (Proposed); the local file described here is not built yet (its D6); the full edit lands with its acceptance.
