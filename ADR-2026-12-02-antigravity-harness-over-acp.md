@@ -223,6 +223,16 @@ achieves.
 | R6 | **Never a raw model endpoint.** Every use of the program is an agent task with its tools and its system prompt intact. The program is never used as the inference backend of a caller's own loop or pipeline: no single completions for extraction, summaries, grading or the like, no tool removal, no prompt replacement. A one-shot task through the program's headless mode is ordinary headless use, constrained only by its output schema, and is governed by the same policy as any Headless session. | (b) "repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend" |
 | R7 | **No login switching or pooling by the adapter.** The adapter uses whatever sign-in the program already holds on the host. It never selects, rotates or switches Google logins, never moves a session to another login, and uses no private profile folders. It does not model who owns a sign-in: whether several sign-ins belong to one person or several is outside the runner's scope, and keeping the provider's terms on sharing is the account holder's. | (c); developer relations "Cannot use account pooling" (mirror text) |
 
+**Routing boundary (invariant).** A control plane may route work across hosts, explore,
+and place work where an account has capacity or holds a model, because none of that
+uses a credential outside the official runtime or modifies or proxies the runtime:
+every session still runs through the unmodified program on a host where its user signed
+in. Two things are never done, by the runner or a control plane: routing between several
+accounts on one host (that would need proxying or switching the program's sign-in, which
+R3 and R7 and invariants 1, 2 and 5 of D6 forbid), and holding or managing a
+subscription credential. Routing chooses among hosts; each host's sign-in is its user's
+own.
+
 ## D3 — Sign-in, usage and refusals
 
 1. **Sign-in check.** If `session/new` fails with the program's auth-required error,
@@ -419,7 +429,8 @@ None cited inline, per this corpus's brand-neutral discipline.
    including `toolApproval: bypass`, stays allowed there.
 3. **A one-shot headless task is ordinary headless use** (Decision 1, R6); the
    program is never the inference backend of a caller's own loop or pipeline.
-4. **The runner does not model who owns a sign-in** (R7).
+4. **The runner does not model who owns a sign-in** (R7), and routing chooses among
+   hosts, never among accounts on one host (the routing boundary under D2).
 
 ## Open item
 
