@@ -309,6 +309,14 @@ policy. On a usage reason it requests a rescan of that kind.
    - shows a tenant only the subject's usage, never another tenant's
      configuration, enablement or existence.
 
+> **Amended 2026-12-03 by
+> [`ADR-2026-12-03-usage-read-interval-on-the-policy-push.md`](ADR-2026-12-03-usage-read-interval-on-the-policy-push.md).**
+> The usage read interval of the Antigravity sign-in is a host fact, because the
+> sign-in is one account and one program on the host: the longest interval any
+> enabling tenant asks for wins (D4). This gates no dispatch, so G7.1 holds, but
+> one tenant's longer interval makes the shared reading older for the others. No
+> tenant is shown another tenant's value.
+
 ### G8 — Standalone behaviour
 
 A single-machine deployment works without a control plane: one tenant, one
@@ -429,6 +437,15 @@ discovered later.
 > end), `move` (propose a session move with the refused login excluded) and
 > `wait` (stop for resume with stop reason `allowance_wait`, continue after
 > the reset).
+
+> **Amended 2026-12-03 by
+> [`ADR-2026-12-03-usage-read-interval-on-the-policy-push.md`](ADR-2026-12-03-usage-read-interval-on-the-policy-push.md).**
+> The policy item of the Antigravity sign-in (harness `antigravity`) may carry
+> `usageReadIntervalSeconds`: absent or `0` (no interval stated), or 300 seconds
+> up to the daemon's maximum. An out-of-range value is treated as absent and the
+> rest of the push still applies. The daemon runs one schedule per host: the
+> longest interval among the registrations that enable the item, which the host
+> configuration may lengthen or switch off but never shorten.
 
 ### S5 — Effects
 
