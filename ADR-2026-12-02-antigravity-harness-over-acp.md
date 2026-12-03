@@ -437,3 +437,11 @@ None cited inline, per this corpus's brand-neutral discipline.
 - **Usage reading frequency.** The default stays on demand and at session start, with
   no periodic reading (D3.2), until the provider's developer relations confirms a
   frequency. No ruling changed it.
+
+  > **Amended 2026-12-03 by
+  > [`ADR-2026-12-03-usage-read-interval-on-the-policy-push.md`](ADR-2026-12-03-usage-read-interval-on-the-policy-push.md).**
+  > The default is unchanged: on demand and at session start, with no periodic
+  > reading unless one is asked for. That record decides who may ask for a periodic
+  > read (the host configuration, or a tenant through the policy push) and how several
+  > asks combine. It does not settle whether scheduled reading by a third-party tool is
+  > safe, so this item stays open.

@@ -14,7 +14,7 @@ contract already carries: local configuration may only narrow a pushed policy
 received a push passes through (G6), tenants sharing a host share observations
 of a host-independent subject but never configuration (G5.1, G7), and a host
 with no control plane works alone (G8). The amendment notes listed under
-"Affected documents" landed in the accepting commit. Nothing here is built.
+"Affected documents" landed with acceptance. Nothing here is built.
 **Date:** 2026-12-03
 **Boundary:** shared. This file is the canonical ADR. `rensei-architecture`
 carries a `status: Mirrored` stub, and the platform delta lives in its
@@ -195,12 +195,14 @@ never-governed host.
 
 ## Affected documents
 
-These notes landed in the accepting commit:
+These notes landed with acceptance:
 
 - `ADR-2026-11-19-host-observation-contract.md`: an amendment note on S4 (the
   new field) and on G7 (the cross-tenant effect of D4).
 - `011-local-daemon-fleet.md`: an amendment note on the `observations.policy`
   bullet of § "Host observations".
+- `ADR-2026-12-02-antigravity-harness-over-acp.md`: an amendment note on its
+  open item (usage reading frequency), which stays open.
 
 No `BOUNDARY-SYNC` region changes.
 
