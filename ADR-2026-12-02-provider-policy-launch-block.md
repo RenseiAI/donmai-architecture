@@ -89,7 +89,7 @@ exactly and case-sensitively:
 - `harness` must equal the selected harness's name.
 - `provider` must equal the model company of the bound endpoint; with no endpoint
   binding, the harness's own company (the Claude harness is `anthropic`, Codex is
-  `openai`, the Gemini loop is `google`).
+  `openai`, the Gemini loop and the Antigravity harness are `google`).
 - `loginType` must equal the login type derived from the session's resolved auth mode
   (`host-session` is `subscription`, `byok` is `own_key`, `metered` is `metered`).
 
@@ -97,6 +97,17 @@ A mismatch fails the launch (`provider-policy-invalid`). So does a session whose
 provider or login type cannot be established (for example a harness with no endpoint
 binding and no company of its own, or an auth mode outside the three), because a
 block that cannot be checked against its session is not applied blind.
+
+**Amendment 2026-12-03 — the Antigravity harness has a company of its own.** The
+Antigravity harness joins the list above as `google`. Its only cell is the Google host
+sign-in, and
+[`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)
+puts models of other companies out of scope for it. As first accepted, the list named
+three harnesses, so an Antigravity launch that carried a block and no endpoint binding
+could not establish a provider and was always refused. A block for this cell names
+provider `google` (the model company, not the subscription the sign-in uses), harness
+`antigravity` and the login type of the session. A bound endpoint's company still
+wins. The runner change is pull request 1250 in the open runner.
 
 ## D3 — Behaviour
 
