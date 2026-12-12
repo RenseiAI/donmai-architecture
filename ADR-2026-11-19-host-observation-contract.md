@@ -272,6 +272,15 @@ starts: no observation or policy change stops, pauses or preempts running work.
 > ceiling (`context-policy`). Both fire only at a safe point, with no turn or tool call
 > in flight, so no running session is preempted and the rule above still holds.
 
+> **Amended 2026-12-11 by
+> [`ADR-2026-12-11-subscription-limit-at-a-safe-point.md`](ADR-2026-12-11-subscription-limit-at-a-safe-point.md).**
+> One event is evaluated after the session starts: `subscription-limit`, raised only by
+> the session's own runner when the tenant's limit for the session's login is reached,
+> and acted on only at the next model-call boundary (its D1, D2). With the tenant's
+> `onLimit` at `wait` or `stop`, it pauses or ends the session there. A policy change
+> or an observation still never stops, pauses or preempts running work by itself, and a
+> person's stop is never held for a safe point (its D4).
+
 The daemon applies viability and selection again at claim, using what it
 knows. A control plane pushes the claiming tenant's effective host-record
 policy over the host-mutation channel. The daemon applies the more restrictive
@@ -447,6 +456,14 @@ discovered later.
 > longest interval among the registrations that enable the item, which the host
 > configuration may lengthen or switch off but never shorten.
 
+> **Amended 2026-12-11 by
+> [`ADR-2026-12-11-subscription-limit-at-a-safe-point.md`](ADR-2026-12-11-subscription-limit-at-a-safe-point.md).**
+> S4 gains `onLimit` (its D3): what the tenant's limit does to a running session on the
+> login. Values `warn` (built-in default: continue, warn and record, as S7.4), `wait`
+> (stop for resume with stop reason `allowance_wait`, continue after the reset) and
+> `stop` (end at the safe point with end reason `subscription_limit`). Local
+> configuration may only narrow it.
+
 ### S5 — Effects
 
 - **`viability`.** A login is viable when it is:
@@ -487,6 +504,12 @@ discovered later.
    fails toward refusal.
 4. A boundary crossed inside a running session warns and is recorded. It does
    not stop the session.
+
+> **Amended 2026-12-11 by
+> [`ADR-2026-12-11-subscription-limit-at-a-safe-point.md`](ADR-2026-12-11-subscription-limit-at-a-safe-point.md).**
+> S7.4 holds for the default `onLimit: warn`. With `wait` or `stop`, the session's own
+> runner pauses or ends it at the next model-call boundary after the crossing, through
+> the `subscription-limit` event, never mid-call. Unknown usage is not a crossing.
 
 ### S8 — Effect on resolution and stage routing
 

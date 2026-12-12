@@ -322,6 +322,7 @@ renaming an ADR.
 | [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md) | Accepted | shared | The Antigravity harness returns over the Agent Client Protocol |
 | [`ADR-2026-12-02-provider-policy-launch-block.md`](ADR-2026-12-02-provider-policy-launch-block.md) | Accepted | shared | The provider policy block on the session launch input |
 | [`ADR-2026-12-03-usage-read-interval-on-the-policy-push.md`](ADR-2026-12-03-usage-read-interval-on-the-policy-push.md) | Accepted | shared | The usage read interval of the Antigravity sign-in travels on the policy push |
+| [`ADR-2026-12-11-subscription-limit-at-a-safe-point.md`](ADR-2026-12-11-subscription-limit-at-a-safe-point.md) | Accepted | shared | A subscription limit may act on a running session, only at a safe point and only through its own runner |
 | [`ADR-template.md`](ADR-template.md) | Template | shared | Required frontmatter for every new ADR. |
 <!-- ADR-INDEX:END -->
 
