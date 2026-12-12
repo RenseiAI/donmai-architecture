@@ -23,6 +23,13 @@ split: sibling-extensions
 > in weighted tokens, which ranks and never gates (its D4). `succeed` for a
 > runner-controlled predecessor follows D2's order (its D5).
 
+> **Amended 2026-12-11 by
+> [`ADR-2026-12-11-subscription-limit-at-a-safe-point.md`](ADR-2026-12-11-subscription-limit-at-a-safe-point.md).**
+> D7.1: a guard still never starts a move. The tenant's limit may now pause or end a
+> running session through the runner's `subscription-limit` event, at a safe point, when
+> the tenant chose `wait` or `stop` (its D3). It moves none: a `move` action, and with it
+> a `subscription-limit` row in the trigger list, waits until moves are built.
+
 ## Context
 
 A session is bound to the host that claimed it, the harness that runs it and the login
