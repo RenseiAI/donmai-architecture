@@ -653,8 +653,11 @@ cooperative stop, and it excludes resume after a crash.
    The preconditions for a native resume:
    - **Same host.** The state lives only on the host that ran the session.
    - **Same credential** as recorded at capture. An API key is compared by digest. A
-     host login is compared by the observed account (`ADR-2026-11-19` S2) where it is
-     known, and otherwise by the same login slot on the same host.
+     host login is compared by the account its login holds (the observed account,
+     `ADR-2026-11-19` S2). The credential fingerprint is the account identity, never
+     the login path: another account logged into the same login slot is a different
+     credential. A successor whose account cannot be identified is
+     `credential_unverified`.
    - **Retained state present and unexpired.**
    - **A resume-capable harness** (D11.9) that matches the predecessor's harness.
 
@@ -679,15 +682,23 @@ cooperative stop, and it excludes resume after a crash.
 8. **Standalone (D10).** The standalone daemon ships native resume of an ended session:
    - **Capture.** For every session, the runner records the harness conversation id and
      the state location in a durable, per-session **conversation record**, with the
-     harness key and adapter version and the credential evidence (a key digest, or the
-     observed account or login slot). The record never holds credential contents.
+     harness key and adapter version, the credential evidence (a key digest, or a
+     digest of the observed account identity, never the login path), and the harness
+     process identity (its pid and OS start time). The record never holds credential
+     contents.
      An interactive harness that creates its conversation only after start (its first
      turn) is captured once the conversation id is known: from the harness's own
      protocol where the host sees it, otherwise from the harness's own state files,
      matched by the session's working directory and start time.
    - **The capture credential** is the session's own runtime credential, the one the
      daemon issued to that session. Further detail is left to the implementation.
-   - **Retention** as in D11.3.
+   - **Retention** as in D11.3. A record that names no account yet takes it from the
+     login file in its own state location before that file is deleted.
+   - **Liveness.** An unended record is proven dead when its recorded harness process
+     is gone or its pid now names another process, or when the session shim left a
+     terminal record proving it reaped the harness. This covers an interactive session
+     a daemon restart killed. Without such proof the predecessor is
+     `predecessor_liveness_unproven`.
    - **The claim path** applies a resume directive (D11.1) on the standalone daemon's
      local session admission and on a polled work item alike.
    - **A local API** under the existing localhost surface:
@@ -723,7 +734,10 @@ cooperative stop, and it excludes resume after a crash.
     that conversation; otherwise the resume reports `state_missing`. Adoption ends the
     record as D11.3 does: the state is retained, credential files are deleted, and the
     credential evidence must be established before a native resume (otherwise
-    `credential_unverified`).
+    `credential_unverified`). The evidence is the account identity read from the
+    state's own login file before it is deleted. A login file that is gone, names no
+    account, or is the host's current login rather than the session's own proves
+    nothing.
 
 ### Affected documents (2026-12-17)
 

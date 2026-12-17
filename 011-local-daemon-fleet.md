@@ -904,8 +904,10 @@ D11.8:
 
 - `GET /api/daemon/sessions/<id>/conversation` returns the session's conversation
   record: harness key and adapter version, harness conversation id, state
-  location, credential evidence (a key digest, or the observed account or login
-  slot, never credential contents), and when the retained state expires.
+  location, credential evidence (a key digest, or a digest of the observed account
+  identity, never credential contents; the credential fingerprint is the account
+  identity, never the login path), the harness process identity, and when the
+  retained state expires.
 - `POST /api/daemon/sessions/<id>/conversation` is the runner's capture. It carries
   the session's own runtime credential, the one the daemon issued to that session,
   so one session cannot write another's record. It is not a platform credential, and the
