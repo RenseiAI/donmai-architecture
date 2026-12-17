@@ -599,8 +599,8 @@ cooperative stop, and it excludes resume after a crash.
      requires. It is never automatic.
    - **Launched by the claim, at most once.** The successor is an ordinary session
      whose claimed work item or session spec carries a **resume directive**
-     (`predecessorSessionId`, `mode`, optional `conversationId`, `retentionDays` and
-     `prompt`). The host applies the directive as part of that one admission, with the
+     (`predecessorSessionId`, `mode`, optional `conversationId`, `retentionDays`,
+     `prompt`, `briefing` and `requireSameAccount`). The host applies the directive as part of that one admission, with the
      credentials the claim provides, so no second path can start the same successor. A
      native admission claims the predecessor for its successor; a predecessor resumes at
      most once (`predecessor_already_resumed`). A refused `native` directive fails the
@@ -609,8 +609,17 @@ cooperative stop, and it excludes resume after a crash.
      conversationId?}` on **every** status post of the session until it ends, not once,
      because a control plane may drop a report that arrives before it recorded the
      successor. An optional `prompt` is the resumed conversation's first new user turn and
-     is delivered only that way. A work item may pin the claim to one host
-     (`targetWorkerHostId`); the retained state lives on that host only.
+     is delivered only that way. An optional `briefing` is the carry-over a lossy
+     continuation starts from: whenever the host runs the successor `lossy` (an `auto`
+     directive whose native preconditions fail at the claim, a native resume the harness
+     does not start under `auto`, or `lossy` asked), the briefing is the successor's
+     initial prompt unless the claim carries one. A native resume never receives it. A
+     control plane sets `requireSameAccount` where a provider's terms forbid carrying a
+     session to another account: the host then refuses the successor in every mode,
+     `lossy` included, unless its current account is the one the predecessor recorded
+     (`credential_mismatch`; `credential_unverified` when either account is unknown or no
+     record exists). A work item may pin the claim to one host (`targetWorkerHostId`);
+     the retained state lives on that host only.
 2. **Composition with `ADR-2026-10-07` D8.** D8's stop and resume (the same session, a
    new incarnation, a planned restart, a cooperative stop) is unchanged and still wins
    where it applies. It still excludes crashes. A crash, a kill or a completed session is

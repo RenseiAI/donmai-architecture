@@ -914,8 +914,9 @@ D11.8:
   no-bearer rule above is unchanged.
 - A successor is launched by the ordinary claim path: a claimed work item or session
   spec carrying a resume directive (`predecessorSessionId`, `mode` — `auto`, the
-  default, `native` or `lossy` — and optional `conversationId`, `retentionDays` and
-  `prompt`), applied in that one admission with the claim's own credentials, at most
+  default, `native` or `lossy` — and optional `conversationId`, `retentionDays`,
+  `prompt`, `briefing`, the initial prompt of a successor the host runs lossy, and
+  `requireSameAccount`, which refuses every mode on another account), applied in that one admission with the claim's own credentials, at most
   once per predecessor. The outcome is reported as `resumeOutcome: {mode,
   reasons[{code, message}], conversationId?}` on every status post of the session
   until it ends. A work item's `targetWorkerHostId` pins the claim to one host, and its
