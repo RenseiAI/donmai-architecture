@@ -515,7 +515,8 @@ If the daemon process dies unexpectedly:
    headless seats behave the same way (`ADR-2026-10-07`). A replacement daemon
    holds every orphaned shim before its first control-plane call and retries
    readiness inside the remaining orphan budget; a held deadline re-arms
-   instead of reaping, so a slow control plane never costs a harness its work
+   instead of reaping, up to a ceiling inside the external release threshold,
+   so a slow control plane does not cost a harness its work
    (`ADR-2026-08-17` § "Amended 2026-12-17 — successor holds"). Direct-owned legacy
    sessions, including every headless seat launched before its host's gate is
    on, still become ordinary orphans during migration; resume after an

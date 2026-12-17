@@ -171,8 +171,10 @@ reaper integration live in the platform mirror)
 > reaped its harness at its orphan deadline. A successor now places a
 > non-authoritative hold on every orphaned shim before any network call, retries
 > readiness inside the remaining orphan budget, and a held deadline re-arms
-> instead of reaping. See *Amended 2026-12-17* at the end of this ADR. The
-> synchronized region is unchanged.
+> instead of reaping, up to a ceiling that keeps every hold inside the D8
+> inequality. See *Amended 2026-12-17* at the end of this ADR. Rule 8 of the
+> synchronized region carries the paired amendment; the mirrored copy needs the
+> byte-identical update.
 
 > **Amendment 2026-09-11:** [Retired carrier source reconciliation](ADR-2026-09-11-retired-carrier-source-reconciliation.md) registers an explicit current-no-stream CAS and retired-history proof3 profile. Only that fresh atomic profile may seed logical high-water from validated retirement evidence; ordinary recreation remains floor-only. Original unknown outcomes, local resume floors and all terminal release obligations are preserved.
 
@@ -365,6 +367,29 @@ control plane must implement consistently.
    granted without a fresh preparation — see
    `ADR-2026-09-03-readoption-exhaustion-withdraws.md` § "Amendment
    2026-10-21".
+
+   **Amendment 2026-12-17 — successor holds (rule 8).** Before its first
+   control-plane call a starting daemon MAY place a hold on an orphaned shim
+   over the authenticated local keepalive handshake. A hold grants no
+   generation, carrier, credential or controller authority; while it is
+   renewed, an expiring orphan deadline re-arms instead of reaping, and an
+   unrenewed hold lapses one orphan deadline after its last renewal. Holds stay
+   inside this rule's inequality: a hold carries a ceiling, measured on the
+   shim's own clock from controller loss, and the shim refuses to place or
+   renew a hold past it. With an external release threshold the ceiling is
+   that threshold minus the orphan deadline, termination grace and propagation
+   margin, so a hold last renewed before it lapses, and its harness is reaped
+   and observed, strictly before the threshold. Without one, a headless hold
+   stops at a documented default ceiling. An interactive lineage MAY be held
+   past the ceiling only where this rule already extends the orphan clock: no
+   external release threshold is declared, or the lineage-held predicate
+   answers true. Competing holders are ordered by a holder generation the
+   shim assigns: the newest holder wins, and an older holder's renewal is
+   refused and leaves that lineage to the newer one. A held lineage counts
+   against capacity, is listed as held, and a local stop cancels it and reaps
+   at once. A hold is never evidence the control plane may infer — see
+   `ADR-2026-08-17-session-shim-adoption.md` § "Amended 2026-12-17 —
+   successor holds".
 9. **Fence before restart:** a planned daemon restart deterministically
    partitions every adopted and quarantined shim correlation by authority
    scope, obtains a durable byte-exact acknowledgement for every partition, and
@@ -1179,8 +1204,9 @@ PID without a start-identity match never releases a claim. Only the persisted
 terminal observation closes the lifecycle loop.
 
 *Amended 2026-12-17:* a local successor's hold defers this deadline while the
-successor renews it; an unrenewed hold lapses one deadline after its last
-renewal. See *Amended 2026-12-17 — successor holds*.
+successor renews it, up to a ceiling that keeps the inequality above true; an
+unrenewed hold lapses one deadline after its last renewal. See *Amended
+2026-12-17 — successor holds*.
 
 ### D9 — Planned restarts use exact, authority-scoped adoption fences
 
@@ -3686,75 +3712,135 @@ nothing was wrong with the session.
 **1. Scan and hold first.** Before any control-plane call, the successor scans
 the registry and, over the same authenticated local handshake keepalives use
 (D8, amendment 2026-09-03), places a *hold* on every orphaned shim. The
-exchange learns each session, process epoch and last controller generation from
-the shim's `Hello`. A hold grants no carrier, credential or controller
-authority: it carries no generation, cannot write input, and ends the moment a
-controller is installed. Held sessions count toward capacity and appear in the
-session list, so nothing is dispatched on top of them, and a held session that
-is later adopted is never charged twice.
+exchange learns each session, workload, process epoch and last controller
+generation from the shim's `Hello`. A hold grants no carrier, credential or
+controller authority: it carries no controller generation, cannot write input,
+and ends the moment a controller is installed. Held sessions count toward
+capacity, so nothing is dispatched on top of them, and a held session that is
+later adopted is never charged twice.
 
-The hold rides an optional `hold` member of the keepalive `Heartbeat`
-(`holderId`, `holderEpoch`, `cancel`; the answer adds `heldSince`). A shim that
-predates holds rejects the member under strict decoding (`malformed`) and the
-successor falls back to a plain keepalive, which extends the deadline but
-cannot defer expiry.
+While a hold is pending the daemon's local control API is otherwise still
+"starting", but two routes pass that gate: the session list, which returns the
+held sessions marked `held`, and stop for one held session, which keeps the
+ordinary control-token gate and cancels the session locally. Neither reads
+anything startup is still building.
+
+The hold rides an optional `hold` member of the keepalive `Heartbeat`:
+`holderId`; `holderGeneration`, zero to place a new hold and otherwise the
+value the shim assigned; `cancel` and its logged `reason`; and `ceiling`. The
+answer adds `heldSince` and `orphanedSince`, the instant the shim lost its
+controller. A shim that predates holds rejects the member under strict decoding
+(`malformed`) and the successor falls back to a plain keepalive, which extends
+the deadline but cannot defer expiry; its ceiling is then measured from a
+conservative estimate, one deadline before the successor first saw it.
 
 **2. Retry readiness inside the remaining orphan budget.** The successor
-retries the same readiness resolution for the exact authority (organization,
-host and controller) with at most one call in flight per authority: an
-attempt that stops waiting leaves the call running and the next attempt joins
-it. Each attempt is capped at five seconds. Waits are jittered exponential from
-250 ms to five seconds, at least any `Retry-After` the control plane sends, and
-the fast loop never spends the last ten seconds of the earliest held deadline,
-which adoption needs. Transport failures, timeouts, throttling and temporary
-server failures are retried. Cancellation, supersession by a newer successor,
-and a decisive refusal (a definite not-ready or a misconfiguration) stop the
-loop. A timeout is always an unknown readiness, never a refusal and never a
-proof conflict. Once the fast budget is spent the successor stays visibly
-pending — not ready, its held sessions listed — and retries at a capped
-thirty-second cadence while the holds keep the harnesses alive.
+retries the same readiness resolution for the exact authority (organization and
+controller) with at most one call in flight per authority: an attempt that
+stops waiting leaves the call running and the next attempt joins it. Each
+attempt is capped at five seconds. Waits are jittered exponential from 250 ms
+to five seconds, and the fast loop never spends the last ten seconds of the
+earliest held deadline, which adoption needs. Transport failures, timeouts,
+throttling and temporary server failures are retried. A timeout is always an
+unknown readiness, never a refusal and never a proof conflict. Once the fast
+budget is spent the successor stays visibly pending — not ready, its held
+sessions listed — and retries at a capped thirty-second cadence while the holds
+keep the harnesses alive.
 
-**3. The shim never reaps only because the control plane is unreachable.**
-Deadline expiry, hold renewal and controller installation are decided under one
-lock, so exactly one wins each race. A renewal re-arms the deadline in a fresh
-orphan episode, which fences out a firing of the previous timer that is already
-waiting; an expiry that finds a live hold re-arms to the hold's own expiry
-instead of reaping; a stale timer can never reap an adopted process, because
-installation revokes the episode. An unrenewed hold lapses one deadline after
-its last renewal and the ordinary D8 reap runs, so an abandoned session is still
-bounded. A shim held past its original deadline logs that it is pending a
-successor. Competing successors are ordered by `holderEpoch`: a shim refuses,
-with `stale_generation`, a hold from a lower epoch than the one it honours, and
-that refusal supersedes the older successor, which adopts nothing. A hold with
-`cancel` ends the episode and reaps at once: the local cancellation path for a
-session nobody can adopt yet. Explicit cancellation, terminal evidence,
-ownership fences and rejection of stale controllers are unchanged, and no new
-work is admitted on expired authority — a pending successor is not ready.
+The loop stops on cancellation, on supersession, when no held session remains
+(each reached its ceiling, was cancelled, or ended), and on a decisive answer:
+a definite not-ready, a misconfiguration, or refused credentials. Refused
+credentials (HTTP 401 or 403) end the wait at once; startup fails, the
+supervised restart re-reads credentials, and the holds follow the rules below.
+
+The readiness resolver is supplied by the composing deployment, which carries
+two obligations. It must classify refused credentials (the daemon recognizes a
+dedicated sentinel and the client library's unauthorized errors), and it must
+attach any `Retry-After` it receives; the daemon waits at least that long only
+when the resolver supplies it. And it must bound its own call: the daemon caps
+how long each attempt *waits*, but a call that never returns is joined by every
+later attempt, so a hung resolver makes no progress until it returns. The
+ceiling below still bounds every harness in that case.
+
+**3. The shim never reaps only because the control plane is unreachable, and
+never past the ceiling.** Deadline expiry, hold renewal, cancel and controller
+installation are decided under one lock, so exactly one wins each race. A
+renewal re-arms the deadline in a fresh orphan episode, which fences out a
+firing of the previous timer that is already waiting; an expiry that finds a
+live hold re-arms to the hold's own expiry instead of reaping; a stale timer can
+never reap an adopted process, because installation revokes the episode. An
+unrenewed hold lapses one deadline after its last renewal and the ordinary D8
+reap runs. A shim held past its original deadline logs that it is pending a
+successor.
+
+The successor renews every hold in parallel, at a third of the time left before
+the earliest held deadline (one second to thirty seconds). Only a definite
+answer ends a hold: the shim refused it because a controller is attached or its
+deadline already fired, a newer holder holds it, or its ceiling passed. A
+renewal that cannot reach the shim keeps the session held and is retried at the
+next, shorter interval; once the last deadline the shim reported has passed,
+the hold has certainly lapsed and the session is forgotten.
+
+Competing successors are ordered by a holder generation the shim assigns from
+its own counter, not by any wall clock: a new holder always wins, because
+successors start one after another and the one arriving now is the newest. A
+renewal presenting an older generation is refused with `stale_generation`, and
+that session is left to the newer holder. A successor that loses every session
+it held stands down and adopts nothing; one that loses some adopts only the
+rest. A hold with `cancel` ends the episode and reaps at once — the local
+cancellation path for a session nobody can adopt yet; for a headless run the
+tombstone records the orphaned terminal cause, exactly as an expired deadline
+does. Explicit cancellation, terminal evidence, ownership fences and rejection
+of stale controllers are unchanged, and no new work is admitted on expired
+authority — a pending successor is not ready.
 
 **4. Recovery.** When readiness resolves, the successor stops renewing and
-renews every hold once more; a generation that advanced since the hold means
-another successor adopted the session, and this one stands down. It then runs
-the normal fenced prepare and commit once (D4, D15), which rereads each
-generation and reconciles an ambiguous commit before any retry. It rebuilds the
-session list, detail, output and lease and credential-refresh state for every
-adopted session. A session whose launching daemon wrote no detail sidecar gets
-an entry with its identity and the successor's worker credentials, so it is
-listed, renders detail, refuses a duplicate accept and receives credential
-refresh; its runner's read credential was never persisted, so the
-credentialed read stays refused rather than trusting the first bearer. Carrier
+renews every hold once more. That final exchange is the generation recheck: a
+renewal the shim refuses because a newer controller generation was committed
+since the hold began means another successor adopted the session, and this one
+leaves it. The recheck runs on the refusal, because a shim that still honours
+the hold is orphaned with no controller to displace. The successor then runs the
+normal fenced prepare and commit once (D4, D15), which rereads each generation
+and reconciles an ambiguous commit before any retry. A refused preparation
+never adopts: the hold is released and the shim reaps one deadline after its
+last renewal, inside the ceiling.
+
+The successor rebuilds the session list, detail, output and lease state for
+every adopted session, and credential renewal reaches each adopted session's
+detail. A session whose launching daemon wrote no detail sidecar gets an entry
+with its identity and the successor's worker credentials, so it is listed,
+renders detail, refuses a duplicate accept, and its detail is updated on
+credential renewal. Its runner's read credential was never persisted, so the
+credentialed read stays refused rather than trusting the first bearer; that
+runner does not pick up renewed credentials through the detail read. Carrier
 admission still needs live relay evidence.
 
-**Relation to the D8 inequality.** The inequality bounds an *unheld* orphan.
-A hold renewed past the smallest external release threshold keeps a harness
-running after an external component may have released its claim. That is the
-trade this amendment makes deliberately: an unreachable control plane must not
-destroy local work. The fenced prepare on recovery is the reconciliation point —
-a refused preparation never adopts, the hold is released, and the shim reaps
-one deadline later — and nothing about a hold is evidence the platform may infer.
+**Relation to the D8 inequality.** Holds are bounded by it, not exempt from it.
+A hold's ceiling `C` is measured from controller loss on the shim's clock. With
+an external release threshold `T`, `C = T − (Deadline + TerminationGrace +
+PropagationMargin)`; the shim refuses to place or renew a hold at or after `C`,
+so the last renewal happens before `C`, the hold lapses before `C + Deadline`,
+and the harness is reaped and observed before `T` — even if the successor dies
+right after that renewal, and however many successors come and go, because the
+ceiling is enforced by the shim. When the successor reaches the ceiling with a
+harness alive only because of the hold, it cancels the session there and then,
+so it is reaped with a recorded reason before the lapse. Without a declared
+threshold, a headless hold stops at a default ceiling of ten minutes, below the
+claim-release thresholds control planes commonly apply. An interactive session
+is never re-dispatched, so it may be held past `C` only where rule 8 already
+extends the orphan clock — no threshold is declared, or the lineage-held
+predicate answers true — and it then stays listed as held and locally
+cancellable. Nothing about a hold is evidence the platform may infer.
 
 **Acceptance.** A fake clock drives at least three live harnesses through a
 first timeout then success, a thirty-second launch delay, an outage longer than
 the deadline then recovery, competing successors, and a cancel during a hold,
 asserting zero unintended reaps, one controller per session, no double capacity
 charge, working detail and output, renewed credentials, and a working cancel
-after adoption.
+after adoption. It also shows: with a declared threshold and a persistent
+outage, every harness is reaped and startup fails before the threshold; with a
+held interactive lineage or no threshold, harnesses stay held past it; one
+unreachable renewal keeps its session held; refused credentials end the wait
+after one call; the held list and stop work over the control API while startup
+is pending; a live successor wins over a dead one whatever either clock reads;
+and a shim that predates holds is kept alive by plain keepalives.
