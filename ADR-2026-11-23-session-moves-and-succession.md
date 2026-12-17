@@ -643,9 +643,9 @@ cooperative stop, and it excludes resume after a crash.
    - **A resume-capable harness** (D11.9) that matches the predecessor's harness.
 
    A native resume that the harness does not confirm after start is downgraded to
-   `lossy` under `auto`, as D4 already says, and the record says so. Under `native` it
-   fails. The successor's provenance is `native_import` or `briefed`, as in D4.
-7. **Reasons.** The refusal and downgrade reasons are a closed list:
+   `lossy` under `auto`, as D4 already says, and the successor's record says so
+   (`harness_resume_unconfirmed`). Under `native` it fails. The successor's provenance is `native_import` or `briefed`, as in D4.
+7. **Reasons.** The refusal and downgrade reasons are a closed list of nine:
 
    | Reason | Meaning |
    |---|---|
@@ -657,12 +657,19 @@ cooperative stop, and it excludes resume after a crash.
    | `credential_unverified` | the two credentials cannot be compared |
    | `predecessor_running` | the original session is still running |
    | `predecessor_liveness_unproven` | no end is recorded and the host cannot prove the harness process is dead |
+   | `harness_resume_unconfirmed` | under `auto`, the harness did not confirm the resume after start (it did not start it, or came up on another conversation); recorded on the successor, which runs `lossy` |
 
 8. **Standalone (D10).** The standalone daemon ships native resume of an ended session:
    - **Capture.** For every session, the runner records the harness conversation id and
      the state location in a durable, per-session **conversation record**, with the
      harness key and adapter version and the credential evidence (a key digest, or the
      observed account or login slot). The record never holds credential contents.
+     An interactive harness that creates its conversation only after start (its first
+     turn) is captured once the conversation id is known: from the harness's own
+     protocol where the host sees it, otherwise from the harness's own state files,
+     matched by the session's working directory and start time.
+   - **The capture credential** is the session's own runtime credential, the one the
+     daemon issued to that session. Further detail is left to the implementation.
    - **Retention** as in D11.3.
    - **A local API** under the existing localhost surface:
 
@@ -673,8 +680,8 @@ cooperative stop, and it excludes resume after a crash.
      | `POST /api/daemon/sessions/<id>/resume` | resume an ended session as a successor |
 
      The resume request body carries `mode` (`auto`, `native` or `lossy`), `dryRun`,
-     `credential` (the login or key the successor would use) and `successor` (the launch
-     spec). The answer carries the `mode` chosen, `refused`, `reasons[]` (D11.7) and the
+     `credential` (the login or key the successor would use), `successor` (the launch
+     spec) and, optionally, `adopt` (D11.10). The answer carries the `mode` chosen, `refused`, `reasons[]` (D11.7) and the
      successor session. A `dryRun` answers without starting anything.
 
    A composing control plane calls the same API. Its delta is in the sibling corpus.
@@ -683,7 +690,20 @@ cooperative stop, and it excludes resume after a crash.
    **native resume fixture** passes: the adapter renders a resume of a prior
    conversation id from retained state, and the harness reports the earlier
    conversation as loaded. The first adapters to be brought to this fixture are codex
-   and claude. `ADR-2026-10-07` D8 keeps its own fixture for stop and resume.
+   and claude, headless and interactive. For an interactive adapter the fixture runs
+   the host's real capture, retention, copy and launch path; it qualifies the adapter
+   only when that path loads the prior conversation. `ADR-2026-10-07` D8 keeps its own fixture for stop and resume.
+
+10. **Sessions that ended before capture.** A session that ended before its host
+    recorded conversations has no conversation record, but its harness state may have
+    survived (for example a per-session harness home kept for its rollouts). The host
+    may adopt that state: a recorded or inferred conversation id plus the state location,
+    from the request (`adopt`) or from a resume locator the host itself recorded for the
+    session. It accepts the location only when it is still present and readable and holds
+    that conversation; otherwise the resume reports `state_missing`. Adoption ends the
+    record as D11.3 does: the state is retained, credential files are deleted, and the
+    credential evidence must be established before a native resume (otherwise
+    `credential_unverified`).
 
 ### Affected documents (2026-12-17)
 

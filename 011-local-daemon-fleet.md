@@ -907,18 +907,22 @@ D11.8:
   location, credential evidence (a key digest, or the observed account or login
   slot, never credential contents), and when the retained state expires.
 - `POST /api/daemon/sessions/<id>/conversation` is the runner's capture. It carries
-  the session-scoped credential the daemon issued to that session, so one session
-  cannot write another's record. It is not a platform credential, and the
+  the session's own runtime credential, the one the daemon issued to that session,
+  so one session cannot write another's record. It is not a platform credential, and the
   no-bearer rule above is unchanged.
 - `POST /api/daemon/sessions/<id>/resume` continues an ended session as a new
   successor session. The body carries `mode` (`auto`, the default, `native` or
-  `lossy`), `dryRun`, `credential` (the login or key the successor would use) and
-  `successor` (the launch spec). The answer carries the `mode` chosen, `refused`,
+  `lossy`), `dryRun`, `credential` (the login or key the successor would use),
+  `successor` (the launch spec) and, optionally, `adopt`: the state location and
+  conversation id of a session that ended before its host recorded conversations,
+  accepted only while that location is present and readable (D11.10). The answer carries the `mode` chosen, `refused`,
   `reasons[]` and the successor session. The reasons are a closed list:
   `state_missing`, `state_expired`, `unsupported_harness`, `harness_mismatch`,
   `credential_mismatch`, `credential_unverified`, `predecessor_running`,
-  `predecessor_liveness_unproven`. Under `auto` a failed precondition starts a
-  `briefed` successor and reports why; under `native` it refuses.
+  `predecessor_liveness_unproven`, `harness_resume_unconfirmed`. Under `auto` a
+  failed precondition starts a `briefed` successor and reports why; under `native`
+  it refuses. `harness_resume_unconfirmed` is recorded on the successor when its
+  harness does not confirm the resume after start.
 
 A session with no recorded end is resumed only after the host proves its harness
 process dead (the recorded process identity is gone) and closes it as `failed`.
