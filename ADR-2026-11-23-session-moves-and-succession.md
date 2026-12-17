@@ -613,7 +613,11 @@ cooperative stop, and it excludes resume after a crash.
      continuation starts from: whenever the host runs the successor `lossy` (an `auto`
      directive whose native preconditions fail at the claim, a native resume the harness
      does not start under `auto`, or `lossy` asked), the briefing is the successor's
-     initial prompt unless the claim carries one. A native resume never receives it. A
+     initial prompt unless the claim carries one. On an interactive successor the
+     briefing is the first user turn and never rides the launch argument: one larger than
+     the harness's launch input is written into the session's own runner state and the
+     first turn points to it, so a briefing's size never fails the spawn. A native resume
+     never receives it. A
      control plane sets `requireSameAccount` where a provider's terms forbid carrying a
      session to another account: the host then refuses the successor in every mode,
      `lossy` included, unless its current account is the one the predecessor recorded
@@ -702,12 +706,25 @@ cooperative stop, and it excludes resume after a crash.
    - **The capture credential** is the session's own runtime credential, the one the
      daemon issued to that session. Further detail is left to the implementation.
    - **Retention** as in D11.3. A record that names no account yet takes it from the
-     login file in its own state location before that file is deleted.
+     login file in its own state location before that file is deleted. Every cleanup
+     that deletes such a login file obeys the same order, a sweep of retained state
+     that runs before any record exists included: it first records the account identity
+     (never the login) in that state location, and keeps the login when it cannot.
    - **Liveness.** An unended record is proven dead when its recorded harness process
      is gone or its pid now names another process, or when the session shim left a
      terminal record proving it reaped the harness. This covers an interactive session
      a daemon restart killed. Without such proof the predecessor is
      `predecessor_liveness_unproven`.
+   - **Positive liveness.** The preflight states the predecessor's liveness as the
+     host can prove it: `predecessor` is `running`, `ended` or `unknown`, with
+     `predecessorEvidence`. Only positive evidence is `ended`: an end the host
+     recorded (`recorded_end`), the harness process gone (`process_gone`), its pid
+     naming another process (`pid_reused`), or a shim terminal record proving the
+     harness reaped (`shim_reaped`). A session the host never saw or holds no record
+     of (`no_record`), an unended record without proof (`no_proof`) and a record
+     adopted from surviving state (`adopted_state`) are `unknown`, whatever mode the
+     answer offers: a lossy answer for an unknown predecessor is not proof that it
+     ended, and a control plane treats `unknown` as unproven.
    - **The claim path** applies a resume directive (D11.1) on the standalone daemon's
      local session admission and on a polled work item alike.
    - **A local API** under the existing localhost surface:
@@ -722,7 +739,8 @@ cooperative stop, and it excludes resume after a crash.
      true), and optionally the successor's `harness`, the expected `conversationId`,
      `credential` (the login or key the successor would use; absent, the host compares
      its own current credential for the harness) and `adopt` (D11.10). The answer
-     carries the `mode` a successor would get, `refused` and `reasons[]` (D11.7).
+     carries the `mode` a successor would get, `refused`, `reasons[]` (D11.7), and
+     `predecessor` with `predecessorEvidence` (positive liveness, above).
 
    A composing control plane calls the same API. Its delta is in the sibling corpus.
 9. **Capabilities.** The capability matrix's per-adapter resume qualification is

@@ -915,7 +915,9 @@ D11.8:
 - A successor is launched by the ordinary claim path: a claimed work item or session
   spec carrying a resume directive (`predecessorSessionId`, `mode` — `auto`, the
   default, `native` or `lossy` — and optional `conversationId`, `retentionDays`,
-  `prompt`, `briefing`, the initial prompt of a successor the host runs lossy, and
+  `prompt`, `briefing`, the initial prompt of a successor the host runs lossy (on an
+  interactive successor its first user turn, written to the session's runner state with
+  a pointer when larger than the launch input), and
   `requireSameAccount`, which refuses every mode on another account), applied in that one admission with the claim's own credentials, at most
   once per predecessor. The outcome is reported as `resumeOutcome: {mode,
   reasons[{code, message}], conversationId?}` on every status post of the session
@@ -927,7 +929,11 @@ D11.8:
   `credential` (absent, the host compares its own current credential) and `adopt`:
   the state location and conversation id of a session that ended before its host
   recorded conversations, accepted only while that location is present and readable
-  (D11.10). The answer carries the `mode`, `refused` and `reasons[]`. The reasons are a closed list:
+  (D11.10). The answer carries the `mode`, `refused`, `reasons[]`, and `predecessor`
+  (`running`, `ended` or `unknown`) with `predecessorEvidence`: only a recorded end, the
+  harness process gone, its pid reused, or a shim record proving it reaped is `ended`; a
+  session the host never saw, holds no record of, adopted, or cannot prove gone is
+  `unknown`, which a caller treats as unproven. The reasons are a closed list:
   `state_missing`, `state_expired`, `unsupported_harness`, `harness_mismatch`,
   `credential_mismatch`, `credential_unverified`, `predecessor_running`,
   `predecessor_liveness_unproven`, `predecessor_already_resumed`,
