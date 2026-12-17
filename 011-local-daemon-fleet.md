@@ -914,8 +914,10 @@ D11.8:
   spec carrying a resume directive (`predecessorSessionId`, `mode` — `auto`, the
   default, `native` or `lossy` — and optional `conversationId`, `retentionDays` and
   `prompt`), applied in that one admission with the claim's own credentials, at most
-  once per predecessor. The outcome (mode used, reasons, conversation) is reported on
-  the session's status and detail.
+  once per predecessor. The outcome is reported as `resumeOutcome: {mode,
+  reasons[{code, message}], conversationId?}` on every status post of the session
+  until it ends. A work item's `targetWorkerHostId` pins the claim to one host, and its
+  `harnessStateRetentionDays` sets the retention for a session with no directive.
 - `POST /api/daemon/sessions/<id>/resume` is the read-only preflight (`dryRun: true`):
   it answers what a successor claimed now would get and launches nothing. The body
   carries `mode`, optionally the successor's `harness`, `conversationId`,

@@ -605,9 +605,12 @@ cooperative stop, and it excludes resume after a crash.
      native admission claims the predecessor for its successor; a predecessor resumes at
      most once (`predecessor_already_resumed`). A refused `native` directive fails the
      claim with its reason codes; `auto` starts the session fresh and records why. The
-     outcome (the mode used, the reasons, the conversation) is reported on the session's
-     ordinary status and detail. An optional `prompt` is the resumed conversation's first
-     new user turn.
+     outcome is reported as `resumeOutcome: {mode, reasons[{code, message}],
+     conversationId?}` on **every** status post of the session until it ends, not once,
+     because a control plane may drop a report that arrives before it recorded the
+     successor. An optional `prompt` is the resumed conversation's first new user turn and
+     is delivered only that way. A work item may pin the claim to one host
+     (`targetWorkerHostId`); the retained state lives on that host only.
 2. **Composition with `ADR-2026-10-07` D8.** D8's stop and resume (the same session, a
    new incarnation, a planned restart, a cooperative stop) is unchanged and still wins
    where it applies. It still excludes crashes. A crash, a kill or a completed session is
@@ -618,7 +621,9 @@ cooperative stop, and it excludes resume after a crash.
    per-session harness home, or the harness's transcript file) for the
    **chain-retention period**, then deletes it.
    - The period defaults to 30 days and is supplied by host configuration. There is no
-     hidden constant. The standalone daemon reads it from its configuration file.
+     hidden constant. The standalone daemon reads it from its configuration file. A work
+     item may carry its own period (`harnessStateRetentionDays`), and a resume
+     directive's `retentionDays` wins over both for its successor.
    - The workarea root's ordinary terminal release does not delete the retained state.
      Deletion at the end of the period is a declared deletion with a receipt
      (`ADR-2026-08-31` D2).
