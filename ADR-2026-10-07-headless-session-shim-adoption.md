@@ -1206,6 +1206,13 @@ shim records (D7).
 > not a resume. D8's stop gains the stop reasons `session_move` and
 > `allowance_wait` (D2 step 3, D7.3). Resume after an unplanned crash stays
 > out of scope.
+>
+> **Forward note, 2026-12-17.** Continuing a session after a crash, a kill or
+> its completion is now covered by the 2026-12-17 amendment of
+> [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md)
+> (D11): always a new successor session that resumes the harness's conversation
+> natively from state its host retained, never a new incarnation under D8. D8
+> is unchanged and still wins for a planned, cooperative stop.
 
 ## Consequences
 

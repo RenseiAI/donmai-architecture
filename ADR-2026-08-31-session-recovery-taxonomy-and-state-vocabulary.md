@@ -181,6 +181,15 @@ The cost is honest and worth stating: this lengthens what a host retains and
 charges disk against sessions that have finished. The answer is a declared
 retention tier with a receipt, not an undeclared sweep.
 
+> **Forward note, 2026-12-17.** The 2026-12-17 amendment of
+> `ADR-2026-11-23-session-moves-and-succession.md` (D11.3) gives the retained
+> tier a configured retention period: a host keeps an ended session's harness
+> conversation state for a period from host configuration (default 30 days),
+> then deletes it as a declared deletion with a receipt. Credentials are deleted
+> at session end and are never part of the retained tier. A successor of the
+> ended session may resume from a copy of that state; that successor is a
+> succession, not a member of the D1 table.
+
 ### Split at acceptance (2026-10-08)
 
 The founder accepted D1 and D2 on 2026-10-08 and kept D3 and D4 Proposed. D3

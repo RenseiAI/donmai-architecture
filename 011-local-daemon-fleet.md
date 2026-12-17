@@ -257,6 +257,10 @@ Where the daemon receives work assignments.
 - `https://your-deployed-orchestrator.example.com` — self-hosted orchestrator endpoint.
 - a hosted control-plane URL — the SaaS control plane (platform-extension; see the platform-extensions doc for setup).
 
+### `sessionConversation.retentionDays`
+
+How long, in days, the host keeps an ended session's harness conversation state, so that the session can be continued by a successor that resumes it natively. Default: 30. After the period the state is deleted, with a receipt. Credentials are never retained: credential files and credential links in a per-session harness home are deleted at session end. Accepted 2026-12-17 ([`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md) D11.3); not built.
+
 ### Which keys are hot-reloadable
 
 This is contract, not commentary. Per `ADR-2026-08-07-onboarding-is-the-only-user-action.md` D3, anything captured at process start that can legitimately change during the process lifetime is a defect. Registration claims, the served-scope set, project→scope routing maps, per-project allowlists, and per-scope credential contexts are all **runtime-mutable**: editing them takes effect on the running daemon with no restart, no re-pairing, and no re-authentication.
@@ -515,7 +519,9 @@ If the daemon process dies unexpectedly:
    headless seats behave the same way (`ADR-2026-10-07`). Direct-owned legacy
    sessions, including every headless seat launched before its host's gate is
    on, still become ordinary orphans during migration; resume after an
-   unplanned crash is not defined. Workareas remain on
+   unplanned crash is not defined for the same session, though once the session
+   has ended a new successor may resume its conversation (§ "Harness session
+   state"). Workareas remain on
    disk. Under the accepted, implementation-pending terminal-lease architecture,
    the new daemon loads the separate acquisition-quarantine journal first, then
    every durable `active` and `release-pending` lease, before classifying orphan
@@ -556,6 +562,19 @@ a receipt, and a cleanup path deletes only what a manifest declares deletable.
 No sweep may use "the process that made this is gone", "this looks orphaned" or
 "nothing touched this recently" as its criterion, because process death is the
 precondition for resume.
+
+**Retention after the session ends (Accepted 2026-12-17; nothing built).** Per
+[`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md)
+D11, the runner records each session's harness conversation id and state location
+in a durable per-session conversation record. After the session ends, the host
+keeps that state for `sessionConversation.retentionDays` (default 30), then
+deletes it with a receipt; the workarea root's terminal release does not delete
+it. Credential files, credential links and bearer fallbacks are deleted at
+session end and never retained. An ended session, including one whose harness
+was killed by a crash or a restart, may then be continued on this host by a new
+successor session that resumes the conversation natively from a copy of that
+state. This is not `ADR-2026-10-07` D8's stop and resume, which still covers
+planned restarts only.
 
 ## Session-owned multi-repository workarea (Accepted architecture; implementation and migration pending)
 
@@ -834,6 +853,9 @@ POST   /api/daemon/pool/evict
 GET    /api/daemon/sessions
 GET    /api/daemon/sessions/<id>
 POST   /api/daemon/sessions/<id>/stop
+GET    /api/daemon/sessions/<id>/conversation
+POST   /api/daemon/sessions/<id>/conversation
+POST   /api/daemon/sessions/<id>/resume
 GET    /api/daemon/heartbeat
 GET    /api/daemon/doctor
 GET    /healthz
@@ -875,6 +897,54 @@ authority and the session journal as the record. The move verb is served on the
 existing localhost surface; its path and CLI spelling are fixed by the
 implementing change and follow the localhost-only, no-bearer rules above. A move
 between hosts needs a control plane that both hosts report to.
+
+**Native resume of an ended session (Accepted 2026-12-17; implementation pending).** Per
+[`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md)
+D11.8:
+
+- `GET /api/daemon/sessions/<id>/conversation` returns the session's conversation
+  record: harness key and adapter version, harness conversation id, state
+  location, credential evidence (a key digest, or a digest of the observed account
+  identity, never credential contents; the credential fingerprint is the account
+  identity, never the login path), the harness process identity, and when the
+  retained state expires.
+- `POST /api/daemon/sessions/<id>/conversation` is the runner's capture. It carries
+  the session's own runtime credential, the one the daemon issued to that session,
+  so one session cannot write another's record. It is not a platform credential, and the
+  no-bearer rule above is unchanged.
+- A successor is launched by the ordinary claim path: a claimed work item or session
+  spec carrying a resume directive (`predecessorSessionId`, `mode` — `auto`, the
+  default, `native` or `lossy` — and optional `conversationId`, `retentionDays`,
+  `prompt`, `briefing`, the initial prompt of a successor the host runs lossy (on an
+  interactive successor its first user turn, written to the session's runner state with
+  a pointer when larger than the launch input), and
+  `requireSameAccount`, which refuses every mode on another account), applied in that one admission with the claim's own credentials, at most
+  once per predecessor. The outcome is reported as `resumeOutcome: {mode,
+  reasons[{code, message}], conversationId?}` on every status post of the session
+  until it ends. A work item's `targetWorkerHostId` pins the claim to one host, and its
+  `harnessStateRetentionDays` sets the retention for a session with no directive.
+- `POST /api/daemon/sessions/<id>/resume` is the read-only preflight (`dryRun: true`):
+  it answers what a successor claimed now would get and launches nothing. The body
+  carries `mode`, optionally the successor's `harness`, `conversationId`,
+  `credential` (absent, the host compares its own current credential) and `adopt`:
+  the state location and conversation id of a session that ended before its host
+  recorded conversations, accepted only while that location is present and readable
+  (D11.10). The answer carries the `mode`, `refused`, `reasons[]`, and `predecessor`
+  (`running`, `ended` or `unknown`) with `predecessorEvidence`: only a recorded end, the
+  harness process gone, its pid reused, or a shim record proving it reaped is `ended`; a
+  session the host never saw, holds no record of, adopted, or cannot prove gone is
+  `unknown`, which a caller treats as unproven. The reasons are a closed list:
+  `state_missing`, `state_expired`, `unsupported_harness`, `harness_mismatch`,
+  `credential_mismatch`, `credential_unverified`, `predecessor_running`,
+  `predecessor_liveness_unproven`, `predecessor_already_resumed`,
+  `harness_resume_unconfirmed`. Under `auto` a
+  failed precondition starts a `briefed` successor and reports why; under `native`
+  it refuses. `harness_resume_unconfirmed` is recorded on the successor when its
+  harness does not confirm the resume after start.
+
+A session with no recorded end is resumed only after the host proves its harness
+process dead (the recorded process identity is gone) and closes it as `failed`.
+A composing control plane calls the same API.
 
 `POST /api/daemon/restart/prepare` is the mandatory preflight for a planned
 service-manager restart or update while shim ownership is active. It enters
