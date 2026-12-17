@@ -597,6 +597,17 @@ cooperative stop, and it excludes resume after a crash.
      state location, never moved, so the original evidence survives.
    - Asking for it is an explicit act by an operator or a coordinator, as D7.6 already
      requires. It is never automatic.
+   - **Launched by the claim, at most once.** The successor is an ordinary session
+     whose claimed work item or session spec carries a **resume directive**
+     (`predecessorSessionId`, `mode`, optional `conversationId`, `retentionDays` and
+     `prompt`). The host applies the directive as part of that one admission, with the
+     credentials the claim provides, so no second path can start the same successor. A
+     native admission claims the predecessor for its successor; a predecessor resumes at
+     most once (`predecessor_already_resumed`). A refused `native` directive fails the
+     claim with its reason codes; `auto` starts the session fresh and records why. The
+     outcome (the mode used, the reasons, the conversation) is reported on the session's
+     ordinary status and detail. An optional `prompt` is the resumed conversation's first
+     new user turn.
 2. **Composition with `ADR-2026-10-07` D8.** D8's stop and resume (the same session, a
    new incarnation, a planned restart, a cooperative stop) is unchanged and still wins
    where it applies. It still excludes crashes. A crash, a kill or a completed session is
@@ -645,7 +656,7 @@ cooperative stop, and it excludes resume after a crash.
    A native resume that the harness does not confirm after start is downgraded to
    `lossy` under `auto`, as D4 already says, and the successor's record says so
    (`harness_resume_unconfirmed`). Under `native` it fails. The successor's provenance is `native_import` or `briefed`, as in D4.
-7. **Reasons.** The refusal and downgrade reasons are a closed list of nine:
+7. **Reasons.** The refusal and downgrade reasons are a closed list of ten:
 
    | Reason | Meaning |
    |---|---|
@@ -657,6 +668,7 @@ cooperative stop, and it excludes resume after a crash.
    | `credential_unverified` | the two credentials cannot be compared |
    | `predecessor_running` | the original session is still running |
    | `predecessor_liveness_unproven` | no end is recorded and the host cannot prove the harness process is dead |
+   | `predecessor_already_resumed` | another successor already resumed the predecessor; a predecessor resumes at most once |
    | `harness_resume_unconfirmed` | under `auto`, the harness did not confirm the resume after start (it did not start it, or came up on another conversation); recorded on the successor, which runs `lossy` |
 
 8. **Standalone (D10).** The standalone daemon ships native resume of an ended session:
@@ -671,18 +683,21 @@ cooperative stop, and it excludes resume after a crash.
    - **The capture credential** is the session's own runtime credential, the one the
      daemon issued to that session. Further detail is left to the implementation.
    - **Retention** as in D11.3.
+   - **The claim path** applies a resume directive (D11.1) on the standalone daemon's
+     local session admission and on a polled work item alike.
    - **A local API** under the existing localhost surface:
 
      | Endpoint | Purpose |
      |---|---|
      | `GET /api/daemon/sessions/<id>/conversation` | the session's conversation record |
      | `POST /api/daemon/sessions/<id>/conversation` | the runner's capture, authenticated by the session-scoped credential the daemon issued to that session |
-     | `POST /api/daemon/sessions/<id>/resume` | resume an ended session as a successor |
+     | `POST /api/daemon/sessions/<id>/resume` | read-only preflight: what a successor claimed now would get; launches nothing |
 
-     The resume request body carries `mode` (`auto`, `native` or `lossy`), `dryRun`,
-     `credential` (the login or key the successor would use), `successor` (the launch
-     spec) and, optionally, `adopt` (D11.10). The answer carries the `mode` chosen, `refused`, `reasons[]` (D11.7) and the
-     successor session. A `dryRun` answers without starting anything.
+     The preflight body carries `mode` (`auto`, `native` or `lossy`), `dryRun` (must be
+     true), and optionally the successor's `harness`, the expected `conversationId`,
+     `credential` (the login or key the successor would use; absent, the host compares
+     its own current credential for the harness) and `adopt` (D11.10). The answer
+     carries the `mode` a successor would get, `refused` and `reasons[]` (D11.7).
 
    A composing control plane calls the same API. Its delta is in the sibling corpus.
 9. **Capabilities.** The capability matrix's per-adapter resume qualification is

@@ -910,16 +910,23 @@ D11.8:
   the session's own runtime credential, the one the daemon issued to that session,
   so one session cannot write another's record. It is not a platform credential, and the
   no-bearer rule above is unchanged.
-- `POST /api/daemon/sessions/<id>/resume` continues an ended session as a new
-  successor session. The body carries `mode` (`auto`, the default, `native` or
-  `lossy`), `dryRun`, `credential` (the login or key the successor would use),
-  `successor` (the launch spec) and, optionally, `adopt`: the state location and
-  conversation id of a session that ended before its host recorded conversations,
-  accepted only while that location is present and readable (D11.10). The answer carries the `mode` chosen, `refused`,
-  `reasons[]` and the successor session. The reasons are a closed list:
+- A successor is launched by the ordinary claim path: a claimed work item or session
+  spec carrying a resume directive (`predecessorSessionId`, `mode` — `auto`, the
+  default, `native` or `lossy` — and optional `conversationId`, `retentionDays` and
+  `prompt`), applied in that one admission with the claim's own credentials, at most
+  once per predecessor. The outcome (mode used, reasons, conversation) is reported on
+  the session's status and detail.
+- `POST /api/daemon/sessions/<id>/resume` is the read-only preflight (`dryRun: true`):
+  it answers what a successor claimed now would get and launches nothing. The body
+  carries `mode`, optionally the successor's `harness`, `conversationId`,
+  `credential` (absent, the host compares its own current credential) and `adopt`:
+  the state location and conversation id of a session that ended before its host
+  recorded conversations, accepted only while that location is present and readable
+  (D11.10). The answer carries the `mode`, `refused` and `reasons[]`. The reasons are a closed list:
   `state_missing`, `state_expired`, `unsupported_harness`, `harness_mismatch`,
   `credential_mismatch`, `credential_unverified`, `predecessor_running`,
-  `predecessor_liveness_unproven`, `harness_resume_unconfirmed`. Under `auto` a
+  `predecessor_liveness_unproven`, `predecessor_already_resumed`,
+  `harness_resume_unconfirmed`. Under `auto` a
   failed precondition starts a `briefed` successor and reports why; under `native`
   it refuses. `harness_resume_unconfirmed` is recorded on the successor when its
   harness does not confirm the resume after start.
