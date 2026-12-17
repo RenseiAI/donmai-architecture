@@ -7,7 +7,7 @@ split: sibling-extensions
 
 # ADR-2026-11-23 — Session moves: a session ends with a successor on another host, harness or account
 
-**Status:** Accepted (2026-11-23, product-owner acceptance). Revised the same day with the product owner's rulings: a successor session, every session class in the first phase, no default timeout on an ask, and the defaults for the move bound and the quiet interval. The affected-document edits landed in the accepting commit. Nothing here is built yet.
+**Status:** Accepted (2026-11-23, product-owner acceptance). Revised the same day with the product owner's rulings: a successor session, every session class in the first phase, no default timeout on an ask, and the defaults for the move bound and the quiet interval. The affected-document edits landed in the accepting commit. Amended 2026-12-17 (product-owner acceptance): D11, native resume of an ended session, with its affected-document edits in the same commit. Nothing here is built yet.
 **Date:** 2026-11-23
 **Boundary:** shared. This file is the canonical ADR. `rensei-architecture` carries a `status: Mirrored` stub and a platform-only companion ADR.
 **Authors:** agent:claude (Fable 5.2), for the product owner
@@ -22,6 +22,14 @@ split: sibling-extensions
 > policy switches (its D3). D2: every proposal and move record carries the cache delta
 > in weighted tokens, which ranks and never gates (its D4). `succeed` for a
 > runner-controlled predecessor follows D2's order (its D5).
+
+> **Amended 2026-12-17 (Accepted, product-owner acceptance) by
+> § "Amendment 2026-12-17 — native resume of an ended session" below.** New D11: an
+> ended session (completed, failed, crashed, or killed) may be continued by a new
+> linked successor that resumes the harness's own conversation natively, from
+> conversation state its host captured at the end and retains for a configured period.
+> D4's `native_import` and D7.6 are relaxed for that case only. Modes `auto`, `native`
+> and `lossy`, a closed reason list, and three local daemon endpoints. Nothing built.
 
 ## Context
 
@@ -262,6 +270,12 @@ A `native_import` that the harness does not confirm after start is downgraded to
 `briefed`, and the record says so. Until an adapter is resume-qualified, every move is
 `briefed`.
 
+*Amended 2026-12-17 (D11).* For a successor of a session that has already **ended**,
+there is no stop and so no digest recorded at it. The evidence is instead the
+conversation state the host captured at the session's end and retained, under D11's
+preconditions (same host, same credential, state present and unexpired, a matching
+resume-capable harness).
+
 ### D5 — The workarea crosses as version-control state
 
 1. At the stop, the runner pushes a **move checkpoint** for each repository in the
@@ -356,6 +370,9 @@ The trigger list is closed.
    explicit act. The successor then starts `briefed` from the record and from the last
    state pushed to the remote. No move checkpoint exists, and the briefing says so. This
    path is never automatic.
+   *Amended 2026-12-17 (D11).* Such a successor no longer always starts `briefed`. On
+   the host that ran the session, it may resume the harness's own conversation natively
+   from the retained conversation state when every D11 precondition holds.
 
 ### D8 — Capabilities
 
@@ -406,6 +423,8 @@ another login on the same host, with the local daemon as the authority and the s
 journal as the record. The move record, the move artifact, the briefing format, the move
 checkpoint and the verbs are all OSS contracts. A move between hosts needs a control
 plane that both hosts report to. The hosted delta is in the platform corpus.
+*Amended 2026-12-17:* the standalone daemon also ships native resume of an ended
+session (D11.8).
 
 ## Consequences
 
@@ -427,6 +446,8 @@ plane that both hosts report to. The hosted delta is in the platform corpus.
 
 - A `briefed` successor loses the predecessor's reasoning, native tool state and any
   provider-side cache. The first turns after a move cost more and may repeat work.
+  *Amended 2026-12-17:* a successor of an ended session on the same host and
+  credential can avoid this loss by resuming natively (D11).
 - Session identity changes at a move. Every surface and every verb that takes a session
   id must follow a chain.
 - A person attached to a PTY session sees it end and another begin. Scrollback is in the
@@ -472,7 +493,9 @@ plane that both hosts report to. The hosted delta is in the platform corpus.
   part ({L} D2).
 - **Build a briefing from the terminal recording.** A recording is rendered bytes, not a
   conversation. Parsing it would guess at roles and tool calls. Rejected; the adapter
-  reads the harness's own transcript instead.
+  reads the harness's own transcript instead. *Note (2026-12-17):* copying the
+  harness's own transcript or conversation files byte for byte to a successor's state
+  location (D11.5) is not this path and is not transcript synthesis.
 - **Rewrite a child's parent at a move.** It keeps lineage rows literal, but it makes
   re-parenting a general operation. Resolving lineage through the chain needs no write
   to a child.
@@ -538,3 +561,143 @@ phase.
    additions, with the drain preflight.
 4. `provider-refusal` and `onRefusal`.
 5. `SupportsHistoryImport`, then `native_import` once an adapter is resume-qualified.
+
+## Amendment 2026-12-17 — native resume of an ended session
+
+**Status:** Accepted (2026-12-17, product-owner acceptance). The affected-document edits
+listed below landed in the accepting commit. Nothing here is built yet.
+
+### Context
+
+D7.6 lets an operator or coordinator ask for a successor of a session that has already
+ended, but that successor always starts `briefed`. D4's `native_import` needs a digest
+recorded at a cooperative stop, and an ended session had no such stop. So a session that
+crashed, was killed by a daemon restart, or simply completed can never continue its own
+conversation, even on the same host with the same login, where the harness's own state
+is still on disk.
+
+`ADR-2026-10-07-headless-session-shim-adoption.md` D8 does not cover this either. It
+resumes a seat as a new incarnation of the same session, only after a planned,
+cooperative stop, and it excludes resume after a crash.
+
+### D11 — Native resume of an ended session
+
+1. **A new successor, resuming natively.** An ended session (completed, failed,
+   crashed, or one whose harness was killed, for example by a daemon restart) may be
+   continued by a **new linked successor session**. This is D1 succession: a new
+   admission, a new session id, a link to its origin (D1.6), and nothing ended by it.
+   The predecessor's end reason and outcome stand and are not rewritten to `moved`. The
+   successor resumes the harness's own conversation natively from the conversation
+   state its host captured at, and retained after, the predecessor's end (D11.3).
+   - This relaxes D7.6 and D4 for an ended session only. The evidence is the retained
+     state the host captured at the end, plus the preconditions of D11.6.
+   - No move checkpoint exists. The successor gets a **new** workarea on the same branch,
+     from what was pushed. D5 is otherwise unchanged.
+   - The predecessor's retained state is **copied** into the successor's session-owned
+     state location, never moved, so the original evidence survives.
+   - Asking for it is an explicit act by an operator or a coordinator, as D7.6 already
+     requires. It is never automatic.
+2. **Composition with `ADR-2026-10-07` D8.** D8's stop and resume (the same session, a
+   new incarnation, a planned restart, a cooperative stop) is unchanged and still wins
+   where it applies. It still excludes crashes. A crash, a kill or a completed session is
+   covered by this amendment instead, **always as a new successor session, never as a
+   new incarnation of the old one.**
+3. **The host retains harness conversation state.** After a session ends, its host keeps
+   the harness's conversation state (for example the conversation rollouts in a
+   per-session harness home, or the harness's transcript file) for the
+   **chain-retention period**, then deletes it.
+   - The period defaults to 30 days and is supplied by host configuration. There is no
+     hidden constant. The standalone daemon reads it from its configuration file.
+   - The workarea root's ordinary terminal release does not delete the retained state.
+     Deletion at the end of the period is a declared deletion with a receipt
+     (`ADR-2026-08-31` D2).
+   - **Credentials are never retained.** Credential files and credential links in a
+     per-session harness home, and bearer fallbacks, are deleted at session end. They
+     are never part of the retained state and are never copied into a successor.
+4. **Liveness.** Resume refuses while the original session is running
+   (`predecessor_running`). A session that never recorded an end may be closed as
+   `failed` by its host, and then resumed, only when the host proves the harness process
+   is dead: the recorded process identity is gone. Without that proof, resume refuses
+   (`predecessor_liveness_unproven`). A heartbeat gap or elapsed time is never proof
+   (`ADR-2026-08-31` D1, "absence never selects a member").
+5. **A transcript copy is not synthesis.** Copying the harness's own transcript or
+   conversation files byte for byte into the successor's new workarea or state location,
+   so that the harness can load its own conversation from the new working directory,
+   is not transcript synthesis. It is not the rejected "build a briefing from the
+   terminal recording" path and does not rewrite the conversation. It carries no
+   transformation.
+6. **Modes.** The request names one of three modes.
+
+   | Mode | Behaviour |
+   |---|---|
+   | `auto` (default) | native when every precondition below holds; otherwise `lossy`, with every failed precondition reported as a typed reason |
+   | `native` | strict: any failed precondition refuses, and nothing starts |
+   | `lossy` | always the existing `briefed` path: a new conversation seeded with a briefing (D4) |
+
+   The preconditions for a native resume:
+   - **Same host.** The state lives only on the host that ran the session.
+   - **Same credential** as recorded at capture. An API key is compared by digest. A
+     host login is compared by the observed account (`ADR-2026-11-19` S2) where it is
+     known, and otherwise by the same login slot on the same host.
+   - **Retained state present and unexpired.**
+   - **A resume-capable harness** (D11.9) that matches the predecessor's harness.
+
+   A native resume that the harness does not confirm after start is downgraded to
+   `lossy` under `auto`, as D4 already says, and the record says so. Under `native` it
+   fails. The successor's provenance is `native_import` or `briefed`, as in D4.
+7. **Reasons.** The refusal and downgrade reasons are a closed list:
+
+   | Reason | Meaning |
+   |---|---|
+   | `state_missing` | no retained conversation state for the predecessor on this host |
+   | `state_expired` | the retained state passed its retention period |
+   | `unsupported_harness` | the harness adapter version is not resume-capable |
+   | `harness_mismatch` | the requested harness differs from the predecessor's |
+   | `credential_mismatch` | the successor's credential differs from the one recorded at capture |
+   | `credential_unverified` | the two credentials cannot be compared |
+   | `predecessor_running` | the original session is still running |
+   | `predecessor_liveness_unproven` | no end is recorded and the host cannot prove the harness process is dead |
+
+8. **Standalone (D10).** The standalone daemon ships native resume of an ended session:
+   - **Capture.** For every session, the runner records the harness conversation id and
+     the state location in a durable, per-session **conversation record**, with the
+     harness key and adapter version and the credential evidence (a key digest, or the
+     observed account or login slot). The record never holds credential contents.
+   - **Retention** as in D11.3.
+   - **A local API** under the existing localhost surface:
+
+     | Endpoint | Purpose |
+     |---|---|
+     | `GET /api/daemon/sessions/<id>/conversation` | the session's conversation record |
+     | `POST /api/daemon/sessions/<id>/conversation` | the runner's capture, authenticated by the session-scoped credential the daemon issued to that session |
+     | `POST /api/daemon/sessions/<id>/resume` | resume an ended session as a successor |
+
+     The resume request body carries `mode` (`auto`, `native` or `lossy`), `dryRun`,
+     `credential` (the login or key the successor would use) and `successor` (the launch
+     spec). The answer carries the `mode` chosen, `refused`, `reasons[]` (D11.7) and the
+     successor session. A `dryRun` answers without starting anything.
+
+   A composing control plane calls the same API. Its delta is in the sibling corpus.
+9. **Capabilities.** The capability matrix's per-adapter resume qualification is
+   computed, never declared (D8.4). It becomes true for an adapter version whose
+   **native resume fixture** passes: the adapter renders a resume of a prior
+   conversation id from retained state, and the harness reports the earlier
+   conversation as loaded. The first adapters to be brought to this fixture are codex
+   and claude. `ADR-2026-10-07` D8 keeps its own fixture for stop and resume.
+
+### Affected documents (2026-12-17)
+
+These edits landed in the accepting commit.
+
+- This ADR — D11; notes at D4, D7.6, D10, "Negative" and the terminal-recording
+  alternative.
+- `011-local-daemon-fleet.md` — the three endpoints; the configuration key
+  `sessionConversation.retentionDays` (default 30); credentials deleted at session end.
+- `002-provider-base-contract.md` — native resume of an ended session; the computed
+  resume qualification.
+- `ADR-2026-10-07-headless-session-shim-adoption.md` — forward note at its out-of-scope
+  list: crash resume is a successor under this amendment, not D8.
+- `ADR-2026-08-31-session-recovery-taxonomy-and-state-vocabulary.md` — forward note:
+  the retained tier now has a configured retention period.
+
+No `BOUNDARY-SYNC` region changes.
