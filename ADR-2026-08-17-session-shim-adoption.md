@@ -3731,8 +3731,12 @@ value the shim assigned; `cancel` and its logged `reason`; and `ceiling`. The
 answer adds `heldSince` and `orphanedSince`, the instant the shim lost its
 controller. A shim that predates holds rejects the member under strict decoding
 (`malformed`) and the successor falls back to a plain keepalive, which extends
-the deadline but cannot defer expiry; its ceiling is then measured from a
-conservative estimate, one deadline before the successor first saw it.
+the deadline but cannot defer expiry. Such a shim enforces no ceiling either,
+so the daemon does: the ceiling is measured from a conservative estimate, one
+deadline before *any* successor first saw that shim incarnation. The first
+sighting is persisted beside the registry (first writer wins), so a chain of
+restarting successors shares one ceiling instead of each granting a fresh one;
+where it cannot be persisted, the shim is not extended at all.
 
 **2. Retry readiness inside the remaining orphan budget.** The successor
 retries the same readiness resolution for the exact authority (organization and
@@ -3830,7 +3834,11 @@ claim-release thresholds control planes commonly apply. An interactive session
 is never re-dispatched, so it may be held past `C` only where rule 8 already
 extends the orphan clock — no threshold is declared, or the lineage-held
 predicate answers true — and it then stays listed as held and locally
-cancellable. Nothing about a hold is evidence the platform may infer.
+cancellable. The predicate answers a bool, so a transient failure behind it is
+indistinguishable from "no"; ending an interactive harness cannot be undone,
+so the lineage counts as ended only after two negative answers at least thirty
+seconds apart with no positive answer between; a single negative answer
+keeps the session held. Nothing about a hold is evidence the platform may infer.
 
 **Acceptance.** A fake clock drives at least three live harnesses through a
 first timeout then success, a thirty-second launch delay, an outage longer than
@@ -3842,5 +3850,7 @@ outage, every harness is reaped and startup fails before the threshold; with a
 held interactive lineage or no threshold, harnesses stay held past it; one
 unreachable renewal keeps its session held; refused credentials end the wait
 after one call; the held list and stop work over the control API while startup
-is pending; a live successor wins over a dead one whatever either clock reads;
+is pending; one false lineage answer does not end a held interactive session;
+a chain of restarting successors cannot hold a shim that predates holds past
+the threshold; a live successor wins over a dead one whatever either clock reads;
 and a shim that predates holds is kept alive by plain keepalives.
