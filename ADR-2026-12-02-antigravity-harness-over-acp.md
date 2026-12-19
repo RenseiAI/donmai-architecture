@@ -176,6 +176,13 @@ authentication guide.
    `SupportsInteractivePTY: false`: running the program's own full-screen interface
    under a terminal is not one of the permitted interfaces. Interactive input arrives
    as `session/prompt` through the runner's existing ACP notice delivery kind.
+
+   > **Amended 2026-12-19 (see [Amendment 2026-12-19](#amendment-2026-12-19--interactive-sessions-via-an-acp-console-bridge) below).**
+   > Running the program's own full-screen interface under a terminal remains
+   > forbidden (R1). Interactive sessions are accepted through a donmai-owned
+   > console bridge that runs under the PTY host and drives `agy acp` over pipes;
+   > the manifest accordingly declares `SupportsInteractivePTY: true` for that
+   > console while keeping `NoticeDelivery: acp`.
 5. **Policy.** A `session/request_permission` is answered from the session's resolved
    tool policy (an attended session may ask the person). The program's bypass flag is
    passed only at effective `toolApproval: bypass` (checklist row 3). `--sandbox` is
@@ -445,3 +452,93 @@ None cited inline, per this corpus's brand-neutral discipline.
   > read (the host configuration, or a tenant through the policy push) and how several
   > asks combine. It does not settle whether scheduled reading by a third-party tool is
   > safe, so this item stays open.
+
+## Amendment 2026-12-19 — interactive sessions via an ACP console bridge
+
+**Status:** Accepted 2026-12-19. Implemented in
+[`donmai` pull request #1288](https://github.com/RenseiAI/donmai/pull/1288).
+The affected-document updates listed below land with this amendment.
+
+### Context
+
+Under D1.4, the `antigravity` adapter declared `SupportsInteractivePTY: false` because
+wrapping the `agy` CLI or its own full-screen interface in a pseudo-terminal violates
+R1 and was explicitly rejected. Because interactive admission gates on
+`SupportsInteractivePTY`, requesting an interactive `antigravity` session was denied
+with `capability_unsupported` on field `interactive`, and the provider's prepare path
+refused interactive `Spawn` and `Resume`. Users could not attach to an `antigravity`
+session, send turns interactively, answer attended permission prompts, or watch the
+session in the shared interactive viewer.
+
+### Decision
+
+Interactive `antigravity` sessions are accepted as a **donmai-owned ACP console
+bridge**, keeping `agy` itself strictly on ACP over pipes:
+
+1. **Console process under the PTY, `agy acp` over pipes.** The PTY child is a hidden
+   donmai self-exec subcommand (`donmai harness-console antigravity`), not the `agy`
+   binary. That console launches `agy acp` as a child over pipes (never a terminal),
+   reusing the exact same binary resolution, environment rules, flags, event mapping,
+   permission evaluation, steering, cancellation, and resume/load logic as headless
+   mode. `agy` never sees a TTY and its full-screen UI is never invoked; D1.4's
+   prohibition on PTY-wrapping `agy` and binding rules R1 through R7 stand unchanged.
+2. **Manifest and capability meaning.** The `antigravity` manifest sets
+   `SupportsInteractivePTY: true` to mean that donmai hosts its own interactive
+   terminal console for the harness, not that the program's own UI runs under a
+   terminal. It adds `PromptModeHumanControlled` profiles for prompt delivery and tool
+   lifecycle while keeping `NoticeDelivery: acp`.
+3. **Turns, notices, and attended permissions.** The console presents a line-oriented
+   chat interface with sanitized output rendering (program text is never written raw to
+   the PTY). Submitted lines become `session/prompt` calls (steering when a turn is
+   already running); Ctrl-C during a turn sends `session/cancel`; Ctrl-C at an idle
+   prompt or EOF ends the session. Runner notices travel from the interactive runner
+   leg to the console over a dedicated control file descriptor and are delivered as
+   `session/prompt` (queued at line-composition boundaries so notices never interleave
+   with human input). Structured `agent.Event` records flow back to the runner as
+   NDJSON over a dedicated inherited file descriptor rather than being scraped from
+   screen output. Deny-listed tool permissions are refused first from resolved policy;
+   ask-listed requests prompt the person in the console, emit
+   `MarkerApprovalPending` and `MarkerApprovalResolved`, and default to deny if still
+   pending at stop.
+4. **Compliance invariants (D6 extended).** Automated compliance tests additionally
+   assert that the PTY child's `argv[0]` is the embedding binary (never the resolved
+   program path), that the program is started with `acp` as its first argument, and
+   that the program's stdin, stdout, and stderr are pipes rather than a terminal.
+
+### Consequences
+
+- **Attach, recording, and session-shim survival.** Because the console runs as a
+  standard child of the interactive PTY host (`ptyhost` / `ptycli`), interactive
+  `antigravity` sessions reuse `interactive-attach-v1`/`v2` viewers, VT snapshots and
+  recording, and per-session shim ownership without special-casing. Replacing the
+  daemon process mid-session leaves both the console and its `agy acp` child running,
+  and re-attaching viewers see prior scrollback through snapshot and tail.
+- **Resume semantics.** Interactive `Resume` (and `InteractiveSpec.ResumeExisting`)
+  reopens the program session through `session/resume`, falling back to `session/load`
+  when only load is advertised. Replayed history from `session/load` is rendered into
+  console scrollback marked as history and is not re-emitted as new-turn events. A
+  program advertising neither fails closed with `ErrUnsupported` and starts no new
+  session. Every exit path (EOF, Stop, crash, sign-in required, quota or suspension
+  refusal) emits exactly one terminal `ResultEvent`, and sign-in-required messages
+  never print links or codes (R3). Cost continues to be reported only when usage is
+  provided (unknown stays unknown, never zero).
+- **Still unstable until live sign-in smoke.** The manifest keeps
+  `Stability: unstable` and `ExplicitSelectionOnly: true` until the account holder
+  completes a live sign-in smoke driving an interactive turn on their own account (D5
+  acceptance step; no automated agent runs against a personal sign-in). Skills, hooks,
+  workspace rule restrictions, and prompt-replacement refusals remain `unsupported`
+  per D1.5.
+- **Implementation.** Landed in
+  [`donmai` pull request #1288](https://github.com/RenseiAI/donmai/pull/1288).
+
+### Affected documents (updated with this amendment)
+
+- `ADR-2026-07-12-interactive-pty-session-host.md`: dated note clarifying that `agy`
+  itself remains strictly over ACP pipes and is never PTY-wrapped, while interactive
+  sessions host a donmai-owned console bridge under the PTY host.
+- `ADR-2026-08-06-harness-adaptation-plan-and-receipt.md`: Antigravity row updated to
+  include the interactive ACP console bridge, human-controlled profiles, and attended
+  permission prompts while preserving the no-PTY-wrapper rule for `agy`.
+- `001-layered-execution-model.md`: dated note under the harness-family callout noting
+  the ACP console bridge for interactive sessions.
+- `README.md`: ADR index entry updated with the 2026-12-19 amendment.

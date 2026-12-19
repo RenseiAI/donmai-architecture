@@ -96,6 +96,13 @@ facts from the current code frame this decision:
    > **Note 2026-12-02 ([`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)).**
    > The `agy` PTY path was removed on 2026-10-10 and does not return. The returning
    > `antigravity` adapter drives the program over ACP pipes and declares no PTY mode.
+   >
+   > **Note 2026-12-19 (amendment to [`ADR-2026-12-02-antigravity-harness-over-acp.md`](ADR-2026-12-02-antigravity-harness-over-acp.md)).**
+   > The `agy` program itself is still never PTY-wrapped and runs strictly as `agy acp`
+   > over pipes. Interactive `antigravity` sessions run a donmai-owned console bridge
+   > (`donmai harness-console antigravity`) under the PTY host, which speaks ACP to
+   > `agy acp`; `SupportsInteractivePTY: true` refers to that console bridge, not the
+   > program's own interface.
 2. **The daemon is outbound-only by explicit code, not just doctrine.** It opens no
    inbound listener for work; it polls and posts. The one persistent connection it
    already holds is an **outbound SSE client** (credential rotate-stream) with
