@@ -15,6 +15,8 @@ OSS-canonical here; a composing control plane's memory-pressure tiering,
 retirement triggers, and deploy/operations response are a platform extension)
 **Authors:** session-continuity design lane
 
+> **Amendment 2026-12-22:** Rule 14 of [the session-shim ADR](ADR-2026-08-17-session-shim-adoption.md) no longer retires a stream because its carrier has been silent. The journal drops a disconnected session's output, keeps its proof state, and retires the stream only on evidence that the session ended. What this ADR requires of a retirement is unchanged. Two of its arguments are superseded: that refusing to retire a stream with an unadmitted reservation reintroduces an unbounded leak (the leak was output; kept proof state has a limit), and that the choice of when to retire is wholly a platform extension (the ground is now fixed, the window and the limit are not).
+
 > **Amendment 2026-09-11:** [Retired carrier source reconciliation](ADR-2026-09-11-retired-carrier-source-reconciliation.md) registers an explicit current-no-stream CAS and retired-history proof3 profile. Only that fresh atomic profile may seed logical high-water from validated retirement evidence; ordinary recreation remains floor-only. Original unknown outcomes, local resume floors and all terminal release obligations are preserved.
 
 ## Context

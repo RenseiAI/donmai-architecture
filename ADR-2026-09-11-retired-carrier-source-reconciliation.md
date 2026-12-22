@@ -13,6 +13,12 @@ consumer acceptance remain gated below.
 consumer laws are shared. Hosted policy, persistence and control routes belong
 in the companion extension.
 
+> **Amendment 2026-12-22:** `carrier_idle` retirements stay valid inputs to this
+> operation, but a journal that follows rule 14 of the
+> [session-shim ADR](ADR-2026-08-17-session-shim-adoption.md) writes no new ones:
+> it keeps a silent stream's proof state. This operation serves streams that were
+> retired earlier.
+
 ## Context
 
 A live shim can outlast a carrier stream retired for inactivity. Its composing

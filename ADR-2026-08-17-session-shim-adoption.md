@@ -176,6 +176,14 @@ reaper integration live in the platform mirror)
 > synchronized region carries the paired amendment; the mirrored copy needs the
 > byte-identical update.
 
+> **Amendment 2026-12-22 — a disconnected session keeps its reconnect record
+> (D14, D15).** A carrier journal used to delete a stream whose carrier had been
+> silent for a window, so a live session that came back later had nothing to be
+> admitted against. The journal now drops only the output and keeps the proof
+> state until it holds evidence that the session ended. Rule 14 of the
+> synchronized region carries the rule; the mirrored copy needs the
+> byte-identical update. See *Amended 2026-12-22* at the end of this ADR.
+
 > **Amendment 2026-09-11:** [Retired carrier source reconciliation](ADR-2026-09-11-retired-carrier-source-reconciliation.md) registers an explicit current-no-stream CAS and retired-history proof3 profile. Only that fresh atomic profile may seed logical high-water from validated retirement evidence; ordinary recreation remains floor-only. Original unknown outcomes, local resume floors and all terminal release obligations are preserved.
 
 ## Context
@@ -604,13 +612,13 @@ control plane must implement consistently.
     or below a retired floor. A schema-2 retirement record decodes with an
     unknown floor, treated as zero with a warning, never as corruption — it
     predates this amendment and names a stream whose true floor the journal
-    can no longer prove, not one that never had a floor. Refusing to retire a
-    stream that still holds a durable, admitted reservation is out of
-    contract: the memory bound applies uniformly regardless of reservation
-    state. A reservation returned by `Reserve` but never reaching in-lock
-    admission installs no pending candidate; retiring it needs no abandonment
-    call, before or after retirement, exactly as the existing non-durable-fence
-    rule already provides for a socket that dies before admission. See
+    can no longer prove, not one that never had a floor. (The memory bound is
+    applied as the Amendment 2026-12-22 below says; this rule first applied it
+    by retiring streams regardless of reservation state.) A reservation returned
+    by `Reserve` but never reaching in-lock admission installs no pending
+    candidate; retiring it needs no abandonment call, before or after
+    retirement, exactly as the existing non-durable-fence rule already
+    provides for a socket that dies before admission. See
     `ADR-2026-09-03-carrier-epoch-floor-survives-retirement.md`.
 
     **Amendment 2026-09-11 — complete retired-source lifecycle (rule14).**
@@ -646,26 +654,39 @@ control plane must implement consistently.
     See `ADR-2026-09-11-retired-source-complete-lifecycle.md`. Architecture is
     accepted; implementation and every new profile advertisement remain gated.
 
-    **Amendment 2026-10-21 (proposed) — a carrierless pending candidate is
-    retirable on the carrier-idle ground.** "Pending candidates still block
-    retirement under ordinary eligibility" applies to the terminal ground and
-    to a candidate whose carrier is, as far as the relay knows, still live. It
-    does not exempt a stream from the carrier-idle ground. Otherwise an
-    admitted successor whose leg dies before activation, and which nothing
-    abandons, pins its stream for the life of the store, against the uniform
-    memory bound above. The candidate's carrier runs on the stream's single
-    carrier-idle clock. In-lock admission stops the clock. The room starts it
-    only when no host transport remains, so neither the active leg nor the
-    candidate leg can start it while the other is live. A stream with an
-    admitted pending candidate is therefore retirable only after the full
-    window with no carrier, and only once the room is ended or gone.
-    Retirement keeps the reservation's carrier-epoch floor: a schema-2
-    reservation already raises it to the candidate epoch, so under schema-2
-    proofs no candidate epoch is ever re-issued (schema-1 proofs carry no
-    floor, as for any carrier-idle retirement).
-    A host that dials back after retirement is refused as drifted and the
-    control plane re-prepares, which is the trade the carrier-idle ground
-    already makes for an active carrier.
+    **Amendment 2026-12-22 — a disconnected session keeps its reconnect record
+    (rule 14).** A carrier journal bounds its storage by dropping a
+    disconnected session's output, never its proof state. When a stream has had
+    no host carrier, active or candidate, for longer than the configured window
+    and its room has ended, the journal MAY replace its published output with
+    checkpoints. It MUST keep the stream, its all-time carrier-epoch floor,
+    high-water, active and pending carrier epochs, proof revision, every
+    reservation and abandonment, and any pending candidate with its staged frame
+    and receipt. None of these change, so a returning host is admitted by the
+    fences it already uses and by no other path. If the stream moves or a
+    carrier returns while output is being dropped, the drop is abandoned. The
+    dropped range is reported as unavailable, never as empty history, and a
+    viewer goes live only from a new Snapshot.
+
+    A stream is retired only on durable evidence that its session ended: a
+    published terminal frame with nothing after it; an exact `lineage_terminal`
+    abandonment that is the stream's last transition; or an exact answer of the
+    control plane that names the lineage and the terminal evidence it holds.
+    Elapsed time, a missing carrier, a kill request, a room ending, and a
+    terminal status that rests on any of these are not evidence. An answer that
+    is missing, malformed or unknown keeps the stream.
+
+    Kept records have a documented, operator-set limit, and may not take more
+    than a fixed share of the journal's memory and disk budgets. At the limit
+    the journal refuses to create NEW streams, visibly in logs and health. It
+    evicts no kept record, and refuses no session that already has a stream
+    because of the limit.
+
+    This replaces two earlier positions of rule 14: that refusing to retire a
+    stream with an admitted reservation is out of contract, and the proposed
+    Amendment 2026-10-21, which retired a stream with a pending candidate once
+    its carrier had been idle for the window. The retired-source profiles stay
+    in force for streams that were retired.
 <!-- BOUNDARY-SYNC-END: adr-2026-08-17-session-shim-core-contract -->
 
 ### D1 — Process ownership moves to a per-session shim
@@ -3854,3 +3875,66 @@ is pending; one false lineage answer does not end a held interactive session;
 a chain of restarting successors cannot hold a shim that predates holds past
 the threshold; a live successor wins over a dead one whatever either clock reads;
 and a shim that predates holds is kept alive by plain keepalives.
+
+## Amended 2026-12-22 — a disconnected session keeps its reconnect record
+
+### Why silence cannot retire a stream
+
+Most hosts go away without a terminal frame: a stopped daemon, a lost machine, a
+network partition and a sleeping laptop all look the same to a carrier. Retiring
+on a timer therefore deletes the streams of ended sessions and of live ones. For
+a live one the loss is final. Rule 14's retirement evidence keeps the
+carrier-epoch floor, but not the high-water, the active carrier or a pending
+candidate, and a bare floor cannot recreate a stream
+(`ADR-2026-09-11-retired-carrier-source-reconciliation.md`).
+
+The memory bound was aimed at the wrong bytes. Almost all of a stream is output,
+which a viewer can live without. Its proof state is small, and nothing else can
+stand in for it.
+
+### What the journal does
+
+- **Dropping output** uses the checkpoint a journal already writes when it
+  compacts a live stream. A dropped frame counts towards the high-water and the
+  proof revision exactly as before. Frames that a proof depends on, such as a
+  staged or adopted Snapshot, stay in the file.
+- **One writer** still holds. Every admission runs the same comparison against
+  the same active epoch, pending epoch, floor and high-water as if the output
+  were present. A superseded carrier stays superseded.
+- **The limit** refuses new streams because that is the only refusal that cannot
+  strand a session. A count alone is not enough: proof state cannot be evicted
+  from memory, so kept records also may not take more than a fixed share of the
+  memory and disk budgets. The rest is left for connected sessions to reconnect
+  with, and for the journal to open.
+- **Startup** reads each kept record once. The cost grows with the bytes kept,
+  which the limit bounds.
+
+### Consequences
+
+- A session can return after any absence, with the client it already runs. No
+  local wire, carrier credential or proof schema changes.
+- Records of hosts that died without a terminal frame accumulate until the
+  control plane answers for them. A journal without such an answer is safe, but
+  its operator may have to raise the limit. A standalone deployment has no
+  control plane to ask, so there the limit is the only bound.
+- An implementation that still retires on a timer reads the same files and
+  deletes kept records after its own window. Rolling back to one is safe for the
+  journal and not for the sessions.
+
+### Rejected
+
+- **Evict the oldest kept record at the limit.** The oldest is not the deadest,
+  and the session it strands cannot be told.
+- **Rebuild a stream from retirement evidence when a host returns.** The evidence
+  does not hold the high-water, the active carrier or the candidate as live
+  authority. Seeding them would invent a cursor.
+- **A longer window.** It moves the loss to a later day.
+
+### Proof this amendment requires
+
+An adopted session, and one with a pending candidate before and after its
+Snapshot receipt, each reconnect after the window, in the same process and after
+a restart, with every cursor and epoch unchanged. A superseded carrier is still
+refused. The dropped range is reported as unavailable. At the limit a new session
+is refused while a kept one reconnects. Startup is measured with the default
+limit full. Silence, a kill request and a room event each retire nothing.
