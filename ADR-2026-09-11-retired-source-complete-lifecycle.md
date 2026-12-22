@@ -13,6 +13,16 @@ Implementation, format upgrade, release and live-consumer acceptance remain
 unimplemented/gated; no new profile is ready or advertised by this decision.
 Old v1 canonical request/result bytes remain unchanged.
 
+> **Amendment 2026-12-22:** a journal no longer retires a stream because its
+> carrier has been idle ([session-shim ADR](ADR-2026-08-17-session-shim-adoption.md),
+> rule 14). The witness for a repeated `reservation_only` source therefore comes
+> only from a retirement on evidence that the session ended, or from one recorded
+> earlier. Otherwise that source's stream is still present, and an ordinary
+> reservation may replace a reservation that was never admitted, under the
+> existing floor comparison. The readiness requirement below for a finite
+> carrier-idle bound now means the bound after which output is dropped. Before
+> this profile is built, its owner must re-derive when it is still needed.
+
 ## Context
 
 The [retired-source reconciliation ADR](ADR-2026-09-11-retired-carrier-source-reconciliation.md)
