@@ -3945,7 +3945,8 @@ limit full. Silence, a kill request and a room event each retire nothing.
 
 ## Amended 2026-12-23 — a new handoff may repeat an unused successor reservation
 
-**Decision:** Proposed on 2026-12-23.
+**Decision:** Accepted architecture on 2026-12-23. Implementation and release
+remain separately gated by the proof required below.
 
 **Problem.** An abandoned candidate A leaves a stream whose only continuation is
 the successor reservation R1 that consumed A. If the connection drops after R1
@@ -4034,7 +4035,8 @@ journal record, capability token or proof schema changes here.
 
 ## Amended 2026-12-23 — an adopted candidate that cannot be resumed is closed by the carrier
 
-**Decision:** Proposed on 2026-12-23.
+**Decision:** Accepted architecture on 2026-12-23. Implementation and release
+remain separately gated by the proof required below.
 
 **Problem.** D15.4 lets a controller resume an adopted candidate that never
 activated, with its original credential, and forbids abandoning it. When that

@@ -175,7 +175,7 @@ The signed tuple can authorize only the one retained proof-v2 reservation reques
 floor/predecessor, and proof revision/digest/boundary at the named initialized store. A valid signature
 with stale or changed proof evidence is still refused before room mutation.
 
-**Repeated unused reservation (proposed 2026-12-23).** A second credential may
+**Repeated unused reservation (accepted 2026-12-23).** A second credential may
 name the same reservation when no credential for it was ever admitted. It carries
 the same proof members and prepared-correlation digest, a new jti, nonce and
 expiry, and a `resolved_boundary`/`last_host_seq` that may be above the proof's
