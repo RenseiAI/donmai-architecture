@@ -3993,7 +3993,12 @@ candidate epochs is unchanged.
 - If the old credential arrives first, it is a candidate and nothing more. Its
   receipt names a jti, nonce and `K1` that the authority no longer holds, so it
   is refused, and the candidate can never be adopted or activated. Because the
-  prepared correlation is unchanged, the ordinary abandonment closes it.
+  prepared correlation is unchanged, the ordinary abandonment closes it, as long
+  as the high-water it names is the carrier's. If the old host already staged its
+  Snapshot, that is `K1 + 1`. An authority that keeps only the newest tail then
+  names `K2 + 1`, is refused, and the session stays unreachable until the
+  authority can name `K1 + 1`. An authority should keep every tail it signed for
+  R1; until it does, this is a known limit of the amendment.
 - A receipt for the old credential that commits before the replacement wins: the
   authority then holds evidence of use, and the replacement is refused.
 
