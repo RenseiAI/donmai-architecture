@@ -844,6 +844,13 @@ the only recovery from an ambiguous response. Missing or corrupt possibly-
 committed abandonment bytes make proof v2 unavailable; room state, timeout, or a
 zero reset cannot reconstruct them.
 
+A `409 carrier_abandonment_conflict` body may carry an additional `rule` string
+that names the check that refused. `reservation_not_admitted` means that the
+carrier holds the exact target reservation and that no credential for it was ever
+admitted, so there is no candidate to abandon. It is decided under the same
+journal lock as admission and changes nothing. A refusal without this `rule`,
+with another one, or no answer at all is not evidence of it.
+
 For admitted proof schema `"1"`, every request binding must match one live
 untombstoned §2.0.2 entry. The serialized abandonment appends its exact
 `abandoned_to_v2` tombstone before removing the v1 row/credential or enabling the
@@ -1107,9 +1114,10 @@ The original credential's remaining validity must cover the configured orphan +
 recovery + activation + clock/propagation margin **before** adoption consume. If
 not, the still-unconsumed candidate uses §2.2 cause
 `credential_lifetime_insufficient`. Loss/corruption/expiry after consume never
-remints. The same abandonment closes the candidate if the carrier still holds it
-pending (`ADR-2026-08-17-session-shim-adoption.md`, *Amended 2026-12-23*);
-otherwise it is reconciliation.
+remints. If the credential expired, or a resume with it was already issued and
+did not lead to activation, the same abandonment closes the candidate while the
+carrier still holds it pending (`ADR-2026-08-17-session-shim-adoption.md`,
+*Amended 2026-12-23*). Every other case is reconciliation.
 
 Relay accepts the unchanged same-jti token only for the exact retained pending
 candidate and only when its old transport is absent or closed. A still-live
@@ -1216,7 +1224,7 @@ terminal receipt authority; they never move `host_ack`.
 | Per-session adoption or any batch fails | Candidate remains non-active; completed durable steps retry idempotently. |
 | Controller dies after adoption consume and before activation | Server-resolve `adopted_candidate_recovery`, return the unchanged still-valid bearer/epoch and ResumeFrom H+1, require old transport absent/closed, exact-replay adoption/batches, then activate the original candidate with no new proof/receipt/Snapshot/cursor. |
 | Old same-jti candidate transport is still live during adopted recovery | Retryable refusal; bearer replay cannot evict the live transport. |
-| Original credential lacks required validity before adoption consume | Keep proof/receipt unconsumed and abandon with `credential_lifetime_insufficient` before reserving higher. Expiry/loss/corruption after consume never remints: the carrier closes a still-pending candidate by abandonment, otherwise it is reconciliation. |
+| Original credential lacks required validity before adoption consume | Keep proof/receipt unconsumed and abandon with `credential_lifetime_insufficient` before reserving higher. Expiry/loss/corruption after consume never remints: after expiry or a resume that did not lead to activation, the carrier closes a still-pending candidate by abandonment; every other case is reconciliation. |
 | Local publication succeeds, activation request is lost | Daemon stays non-Ready and retries exact `carrier_activate`; relay either promotes once or returns the already-active acknowledgement. |
 | Viewer sends Input before active | Nothing reaches the host and no input ack advances. |
 | Resize debounce fires before active | Timer/result is suppressed; no authoritative Resize reaches any host leg. |
