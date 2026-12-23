@@ -2505,6 +2505,7 @@ arbitrary cross-controller rebind.
 | Prior durable `receipt_stored` candidate, changed controller | Commit the exact authenticated abandonment result first. Preserve its staged high-water H, clear active/pending, retain the all-time epoch floor and single-use predecessor, then reserve a proof-v2 candidate strictly above that floor. Never rebind the old handoff or incumbent. |
 | Abandoned high-water is H and replacement Hello tail is K | K&lt;H or K=max refuses. K=H sends only Snapshot H+1/atSeq H; K&gt;H sends exact `controller_unforwarded` Gap H+1..K then Snapshot K+1/atSeq K. The abandoned Snapshot remains non-publishable history. |
 | Abandonment response is lost after carrier commit | Exact request replay returns the first abandonment revision/digest/result without advancing again. Changed bytes, another request id for the candidate, or another successor use conflict. |
+| The controller that asked for an abandonment is replaced before it stored the answer or reserved the successor | The current controller of the same host repeats the retained bytes, or reserves the successor (*Amended 2026-12-23 — the current controller finishes a replaced controller's abandonment*). The record of who asked stays. |
 | Abandonment result is missing or corrupt after possible commit | Keep external v2 unavailable in reconciliation. Do not reconstruct lineage, clear state, lower high-water/floor, or fall back to proof v1. |
 | Controller changes after exact adoption consume but before candidate activation | Server-resolve the consumed adoption and return the exact original still-valid bearer/epoch plus `ResumeFrom=H+1`; exact same-token reconnect reuses the retained Gap/Snapshot and adoption result, then finishes batch/local/activation with no abandon, proof, receipt, Snapshot, or cursor advance. |
 | Old same-jti candidate transport is still live during adopted recovery | Return retryable transport-live refusal; do not evict it with bearer replay. Retry only after it is absent/closed. |
@@ -4228,3 +4229,76 @@ the orphan deadline, the daemon does not wait.
 - A shim that does not answer is tried, and is quarantined when the attempts are
   used up.
 - The look leaves the generation and the orphan deadline of the shim unchanged.
+
+## Amended 2026-12-23 — the current controller finishes a replaced controller's abandonment
+
+**Decision:** Accepted architecture on 2026-12-23. Implementation and release
+remain separately gated by the proof required below.
+
+**Problem.** A controller asks the carrier to abandon a candidate and is replaced
+before it stores the answer, or before it reserves the successor. The carrier
+accepts only those exact bytes again, and then only a successor that names that
+abandonment. The authority accepted either from no one but the controller that
+had asked. That controller is gone, so a live session stays unreachable.
+
+**1. The rule.** When a controller is replaced, the current controller of the
+same host may finish an abandonment that its predecessor started:
+
+- if the authority holds the frozen request and no answer, it sends the retained
+  bytes again, unchanged, and stores the carrier's answer;
+- if the carrier committed the abandonment and no successor is bound, it reserves
+  the successor that names it;
+- if the bound successor is already its own reservation, for example because the
+  connection dropped again after it reserved, it continues with that reservation
+  and makes no other.
+
+**2. The record stays.** The abandonment keeps the source controller and the
+controller that asked. Finishing it changes neither. The new reservation and
+every later request name the controller that makes them.
+
+**3. The limits.** All of these hold, or the preparation is refused with every
+record unchanged:
+
+- the presenter is the authenticated current controller of the host that holds
+  the abandonment. Another host, and a controller that was itself replaced, never
+  finish it;
+- organization, session, shim, process epoch and PTY epoch are the ones of the
+  candidate, and the presented generation is the one its handoff started from or
+  proposed;
+- the abandonment already exists as a frozen request. This rule starts none. A
+  current controller that has to close a candidate nobody asked to close uses the
+  ordinary abandonment and is recorded as the one that asked;
+- the bytes are the retained ones. A changed request, or an answer that does not
+  belong to it, is refused;
+- the abandonment was made to reconnect the session. One that records its end
+  (`lineage_terminal`) is never finished by a reconnect.
+
+**4. When the carrier refuses.** A typed refusal proves that the repeated request
+changed nothing. The current controller then goes on as if it had asked itself:
+`reservation_not_admitted` leads to the ordinary close or to the repeated
+reservation, and a changed high-water leads to one new request, which is its own
+and is recorded so. Silence, a timeout and an unavailable carrier prove nothing.
+The request stays and is repeated unchanged.
+
+**5. Planned restarts.** A composing authority may bind the recovery of a
+quarantined shim to a held restart fence. Where such a rule applies, it alone
+decides who repeats the request.
+
+**6. Why this is safe.** The carrier holds the journal lock and answers the exact
+request with the first result, however often and by whomever it is repeated, so
+nothing is abandoned twice. An abandonment has one successor. The replaced
+controller can no longer present anything to the authority, so two controllers
+never act for one candidate. No wire shape, journal record, capability token or
+proof schema changes: the request never named a controller.
+
+### Proof this amendment requires
+
+- The controller is replaced after the request is frozen, both when the carrier
+  received it and when it did not, and after the carrier committed it but before
+  the successor is reserved. The next reconnect reaches the same processes.
+- The same with two replacements in a row, and with a second loss of the answer.
+- The record of who asked is the same before and after.
+- Another host, a replaced controller, a changed request, a changed answer and a
+  candidate for which no abandonment exists are each refused by this rule, with
+  every record unchanged.
+- Two concurrent preparations give at most one successor.
