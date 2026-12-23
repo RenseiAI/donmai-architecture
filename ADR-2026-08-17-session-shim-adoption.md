@@ -2096,7 +2096,9 @@ A reservation `Reserve` returns is not itself a candidate: admission is what
 installs one. Ordinary never-admitted recovery against an active predecessor
 uses the local socket/generation fence. The reserved-successor-retirement
 amendment below defines the exact additional case where retained history and
-an already-consumed predecessor require a new durable continuation. It never
+an already-consumed predecessor require a new durable continuation. The
+2026-12-23 unused-reservation amendment lets a new handoff repeat that same
+reservation instead. Neither
 promotes an unadmitted reservation into an admitted candidate. Stream retirement
 and the carrier-epoch floor rules otherwise remain unchanged.
 Terminal, unavailable, corrupt, timeout, stale
@@ -3938,3 +3940,78 @@ a restart, with every cursor and epoch unchanged. A superseded carrier is still
 refused. The dropped range is reported as unavailable. At the limit a new session
 is refused while a kept one reconnects. Startup is measured with the default
 limit full. Silence, a kill request and a room event each retire nothing.
+
+## Amended 2026-12-23 — a new handoff may repeat an unused successor reservation
+
+**Decision:** Proposed on 2026-12-23.
+
+**Problem.** An abandoned candidate A leaves a stream whose only continuation is
+the successor reservation R1 that consumed A. If the connection drops after R1
+was granted and before any host was admitted under it, no path is left. R1
+cannot be abandoned, because no candidate exists. A new reservation cannot name
+A, because A is consumed, and is refused without it. The session is alive and
+unreachable. The 2026-09-17 amendment answers this with a retirement operation,
+a new journal record and a new profile. A second way needs none of them: R1 was
+never used, so it can still be used.
+
+**1. When.** A composing authority may repeat R1 for a new handoff when all of
+this holds:
+
+- R1's proof names a predecessor;
+- the carrier answered the exact abandonment of R1's handoff with
+  `reservation_not_admitted`. The authority may not infer this from silence, a
+  timeout or age;
+- it holds no Snapshot receipt, adoption or terminal evidence for that handoff;
+- the new preparation is for the same organization, session, process epoch, host
+  and shim, comes from the host's current controller, and presents the shim
+  controller generation that the handoff started from or proposed;
+- the new `Hello` tail `K2` is not below the tail `K1` the last credential for
+  R1 was signed for.
+
+**2. What stays and what is new.** The authority sends R1's retained request
+again, byte for byte. The carrier's exact replay returns the first proof bytes
+and changes nothing. If the answer differs, the preparation is refused. R1, its proof, its candidate epoch, its predecessor
+and the handoff's prepared correlation stay as they are. The authority signs a
+new credential for them with a new jti, a new nonce, a new expiry,
+`carrier_boundary = N` from the proof and `resolved_boundary = last_host_seq =
+K2`. The proof's own `last_host_seq` stays `K1`. The new credential replaces the
+old one in one durable commit, and one handoff names R1 at every moment.
+
+**3. One host at most.** The carrier admits one credential for a reservation and
+binds the candidate to it. The rule that a proof can never authorize two
+candidate epochs is unchanged.
+
+- If the new credential arrives first, the old one is refused.
+- If the old credential arrives first, it is a candidate and nothing more. Its
+  receipt names a jti, nonce and `K1` that the authority no longer holds, so it
+  is refused, and the candidate can never be adopted or activated. Because the
+  prepared correlation is unchanged, the ordinary abandonment closes it.
+- A receipt for the old credential that commits before the replacement wins: the
+  authority then holds evidence of use, and the replacement is refused.
+
+**4. No output is lost or repeated.** `K2 >= K1` and the boundary `N` is the
+proof's. The host sends the ordinary disposition: the optional
+`controller_unforwarded` Gap `N+1..K2` and the Snapshot `K2+1`. A host behind
+`K1` is refused.
+
+**5. Generations.** The shim keeps the generation of each `Welcome` it accepted,
+also when the connection was lost before the host connected. Each replacement
+proposes the presented generation plus one. For the controller it names, the
+replaced handoff's starting generation is the evidence that the generations
+below it were issued.
+
+**6. Relation to the 2026-09-17 amendment.** That amendment stays accepted. It
+covers what this one refuses, such as an authority that no longer holds R1's
+exact bytes. No wire shape,
+journal record, capability token or proof schema changes here.
+
+### Proof this amendment requires
+
+- The connection drops between grant and admission, once and several times in a
+  row, with the host tail unchanged and advanced. The next reconnect succeeds in
+  the same processes, and the sequence has no hole and no repeat.
+- A host behind the last signed tail, a changed proof, a receipt that lands
+  first, another host and a replaced controller are each refused with every row
+  unchanged.
+- Two concurrent preparations give one credential.
+- The old credential's receipt is refused after the replacement.

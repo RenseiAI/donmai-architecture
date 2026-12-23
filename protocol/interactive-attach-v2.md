@@ -175,6 +175,15 @@ The signed tuple can authorize only the one retained proof-v2 reservation reques
 floor/predecessor, and proof revision/digest/boundary at the named initialized store. A valid signature
 with stale or changed proof evidence is still refused before room mutation.
 
+**Repeated unused reservation (proposed 2026-12-23).** A second credential may
+name the same reservation when no credential for it was ever admitted. It carries
+the same proof members and prepared-correlation digest, a new jti, nonce and
+expiry, and a `resolved_boundary`/`last_host_seq` that may be above the proof's
+own `last_host_seq`, never below the previous credential's. The carrier admits
+the first credential that reaches it and refuses every other one for that
+reservation. The conditions are in `ADR-2026-08-17-session-shim-adoption.md`,
+*Amended 2026-12-23*.
+
 **Registered retired credentials (Accepted 2026-09-11).** Proof3 retains its
 frozen claim shape and exact root anchor. Proof4 additionally requires exact
 `proof_schema_version:"4"`, `retired_source_profile:"retired_source_recovery_v2"`
