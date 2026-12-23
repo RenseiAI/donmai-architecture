@@ -3970,6 +3970,12 @@ this holds:
 - the new `Hello` tail `K2` is not below the tail `K1` the last credential for
   R1 was signed for.
 
+If the authority never made a handoff for R1, because the answer to its
+reservation was lost, it never signed a credential either. Then there is nothing
+to abandon and no refusal to wait for. The other conditions hold unchanged, the
+preparation presents the generation R1 was requested at, and `K1` is the tail in
+R1's own request.
+
 **2. What stays and what is new.** The authority sends R1's retained request
 again, byte for byte. The carrier's exact replay returns the first proof bytes
 and changes nothing. If the answer differs, the preparation is refused. R1, its proof, its candidate epoch, its predecessor
@@ -4012,6 +4018,9 @@ journal record, capability token or proof schema changes here.
 - The connection drops between grant and admission, once and several times in a
   row, with the host tail unchanged and advanced. The next reconnect succeeds in
   the same processes, and the sequence has no hole and no repeat.
+- The answer to R1's reservation is lost before and after the carrier commits it,
+  with the host tail advanced and with a restarted controller. The next reconnect
+  repeats the same bytes and succeeds.
 - A host behind the last signed tail, a changed proof, a receipt that lands
   first, another host and a replaced controller are each refused with every row
   unchanged.
