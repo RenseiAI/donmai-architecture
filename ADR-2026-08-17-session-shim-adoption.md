@@ -2096,7 +2096,9 @@ A reservation `Reserve` returns is not itself a candidate: admission is what
 installs one. Ordinary never-admitted recovery against an active predecessor
 uses the local socket/generation fence. The reserved-successor-retirement
 amendment below defines the exact additional case where retained history and
-an already-consumed predecessor require a new durable continuation. It never
+an already-consumed predecessor require a new durable continuation. The
+2026-12-23 unused-reservation amendment lets a new handoff repeat that same
+reservation instead. Neither
 promotes an unadmitted reservation into an admitted candidate. Stream retirement
 and the carrier-epoch floor rules otherwise remain unchanged.
 Terminal, unavailable, corrupt, timeout, stale
@@ -2389,7 +2391,9 @@ completes the full candidate pipeline. Equal/lower evidence never rebinds.
 
 #### D15.4 — Consumed adoption rehydrates the exact pending candidate
 
-Abandonment is pre-consume only. Once the composing adoption transaction has
+Abandonment is pre-consume only, with the one exception in *Amended 2026-12-23 —
+an adopted candidate that cannot be resumed is closed by the carrier*. Once the
+composing adoption transaction has
 consumed the proof and Snapshot receipt, a controller crash at
 `adoption-committed` or `batch-committed/local-published` cannot abandon or mint
 a replacement candidate. The consumed adoption is now the authority for the
@@ -2474,7 +2478,7 @@ arbitrary cross-controller rebind.
 | Controller changes after exact adoption consume but before candidate activation | Server-resolve the consumed adoption and return the exact original still-valid bearer/epoch plus `ResumeFrom=H+1`; exact same-token reconnect reuses the retained Gap/Snapshot and adoption result, then finishes batch/local/activation with no abandon, proof, receipt, Snapshot, or cursor advance. |
 | Old same-jti candidate transport is still live during adopted recovery | Return retryable transport-live refusal; do not evict it with bearer replay. Retry only after it is absent/closed. |
 | Original credential lacks the recovery-validity margin before adoption consume | Keep proof/receipt unconsumed and durably abandon with cause `credential_lifetime_insufficient`, then allocate above the floor. |
-| Original credential is expired/lost/corrupt after adoption consume | Enter reconciliation. Never abandon the consumed evidence or mint equivalent claims. |
+| Original credential is expired/lost/corrupt after adoption consume | Never mint equivalent claims. If the carrier still holds the candidate pending, close it by its exact abandonment (*Amended 2026-12-23*); otherwise enter reconciliation. |
 | Composing authority durably holds ordinary terminal evidence (terminal receipt or shim terminal tombstone, never a shim-absent attestation) for the reservation's exact lifecycle identity, candidate still `preparing`/`receipt_stored`, same controller | Commit exact abandonment with cause `lineage_terminal`, preserving high-water/floor exactly as `credential_lifetime_insufficient`. The abandonment commit is isolated from the already-recorded terminal acknowledgement; a lost/corrupt/failed abandonment result never withholds, reopens, or reverses it. |
 | Same-controller, same-token active carrier resumes after ordinary frames advanced to L | Validate AckSeq L against current journal high-water and retained activated proof; do not require equality with original N/K. |
 | Changed controller or fresh JTI encounters active carrier A | Equal-active reconnect at A is forbidden. Use normal proof-v2 `active` disposition, allocate B above A and the all-time floor, and complete candidate -> receipt -> adoption -> batch/local -> activation. Same/lower A cannot rebind. |
@@ -3938,3 +3942,142 @@ a restart, with every cursor and epoch unchanged. A superseded carrier is still
 refused. The dropped range is reported as unavailable. At the limit a new session
 is refused while a kept one reconnects. Startup is measured with the default
 limit full. Silence, a kill request and a room event each retire nothing.
+
+## Amended 2026-12-23 — a new handoff may repeat an unused successor reservation
+
+**Decision:** Accepted architecture on 2026-12-23. Implementation and release
+remain separately gated by the proof required below.
+
+**Problem.** An abandoned candidate A leaves a stream whose only continuation is
+the successor reservation R1 that consumed A. If the connection drops after R1
+was granted and before any host was admitted under it, no path is left. R1
+cannot be abandoned, because no candidate exists. A new reservation cannot name
+A, because A is consumed, and is refused without it. The session is alive and
+unreachable. The 2026-09-17 amendment answers this with a retirement operation,
+a new journal record and a new profile. A second way needs none of them: R1 was
+never used, so it can still be used.
+
+**1. When.** A composing authority may repeat R1 for a new handoff when all of
+this holds:
+
+- R1's proof names a predecessor;
+- the carrier answered the exact abandonment of R1's handoff with
+  `reservation_not_admitted`. The authority may not infer this from silence, a
+  timeout or age;
+- it holds no Snapshot receipt, adoption or terminal evidence for that handoff;
+- the new preparation is for the same organization, session, process epoch, host
+  and shim, comes from the host's current controller, and presents the shim
+  controller generation that the handoff started from or proposed;
+- the new `Hello` tail `K2` is not below the tail `K1` the last credential for
+  R1 was signed for.
+
+If the authority never made a handoff for R1, because the answer to its
+reservation was lost, it never signed a credential either. Then there is nothing
+to abandon and no refusal to wait for. The other conditions hold unchanged, the
+preparation presents the generation R1 was requested at, and `K1` is the tail in
+R1's own request.
+
+**2. What stays and what is new.** The authority sends R1's retained request
+again, byte for byte. The carrier's exact replay returns the first proof bytes
+and changes nothing. If the answer differs, the preparation is refused. R1, its proof, its candidate epoch, its predecessor
+and the handoff's prepared correlation stay as they are. The authority signs a
+new credential for them with a new jti, a new nonce, a new expiry,
+`carrier_boundary = N` from the proof and `resolved_boundary = last_host_seq =
+K2`. The proof's own `last_host_seq` stays `K1`. The new credential replaces the
+old one in one durable commit, and one handoff names R1 at every moment.
+
+**3. One host at most.** The carrier admits one credential for a reservation and
+binds the candidate to it. The rule that a proof can never authorize two
+candidate epochs is unchanged.
+
+- If the new credential arrives first, the old one is refused.
+- If the old credential arrives first, it is a candidate and nothing more. Its
+  receipt names a jti, nonce and `K1` that the authority no longer holds, so it
+  is refused, and the candidate can never be adopted or activated. Because the
+  prepared correlation is unchanged, the ordinary abandonment closes it, as long
+  as the high-water it names is the carrier's. If the old host already staged its
+  Snapshot, that is `K1 + 1`. An authority that keeps only the newest tail then
+  names `K2 + 1`, is refused, and the session stays unreachable until the
+  authority can name `K1 + 1`. An authority should keep every tail it signed for
+  R1; until it does, this is a known limit of the amendment.
+- A receipt for the old credential that commits before the replacement wins: the
+  authority then holds evidence of use, and the replacement is refused.
+
+**4. No output is lost or repeated.** `K2 >= K1` and the boundary `N` is the
+proof's. The host sends the ordinary disposition: the optional
+`controller_unforwarded` Gap `N+1..K2` and the Snapshot `K2+1`. A host behind
+`K1` is refused.
+
+**5. Generations.** The shim keeps the generation of each `Welcome` it accepted,
+also when the connection was lost before the host connected. Each replacement
+proposes the presented generation plus one. For the controller it names, the
+replaced handoff's starting generation is the evidence that the generations
+below it were issued.
+
+**6. Relation to the 2026-09-17 amendment.** That amendment stays accepted. It
+covers what this one refuses, such as an authority that no longer holds R1's
+exact bytes. No wire shape,
+journal record, capability token or proof schema changes here.
+
+### Proof this amendment requires
+
+- The connection drops between grant and admission, once and several times in a
+  row, with the host tail unchanged and advanced. The next reconnect succeeds in
+  the same processes, and the sequence has no hole and no repeat.
+- The answer to R1's reservation is lost before and after the carrier commits it,
+  with the host tail advanced and with a restarted controller. The next reconnect
+  repeats the same bytes and succeeds.
+- A host behind the last signed tail, a changed proof, a receipt that lands
+  first, another host and a replaced controller are each refused with every row
+  unchanged.
+- Two concurrent preparations give one credential.
+- The old credential's receipt is refused after the replacement.
+
+## Amended 2026-12-23 — an adopted candidate that cannot be resumed is closed by the carrier
+
+**Decision:** Accepted architecture on 2026-12-23. Implementation and release
+remain separately gated by the proof required below.
+
+**Problem.** D15.4 lets a controller resume an adopted candidate that never
+activated, with its original credential, and forbids abandoning it. When that
+credential has expired, or its one resume was tried and failed, D15.4 says
+"enter reconciliation". Nothing ends that state. The carrier refuses every
+reservation while the candidate is pending, so a live session stays unreachable.
+
+**1. Evidence of activation.** Only the carrier knows whether a candidate
+activated. A composing authority treats a carrier as active only when a carrier
+proof names it as the active epoch. An accepted heartbeat, a committed adoption
+batch and elapsed time are not evidence.
+
+**2. Resume comes first.** After the carrier refuses a new root reservation
+while it holds a pending candidate, the authority offers D15.4's resume as it
+stands today.
+
+**3. When resume is impossible.** If the original credential is expired, or a
+resume with it was already issued to this controller and did not lead to
+activation, the authority sends the exact admitted-candidate abandonment for the
+adopted handoff: source `receipt_stored`, cause
+`credential_lifetime_insufficient`, with the consumed receipt's digest and
+revision. The request bytes and their meaning are unchanged.
+
+- The carrier commits it only while the candidate is still pending, under the
+  journal lock that activation takes. In that commit it closes the candidate's
+  transport and credential.
+- If the candidate had activated, the carrier refuses and nothing changes. The
+  next reservation then takes the ordinary `active` takeover above it.
+- After the commit the next reservation names this abandonment as its
+  predecessor. Resume of the closed candidate is refused from then on.
+
+**4. Why this is safe.** A candidate that never activated received no input, and
+its output was never published or acknowledged to the shim. The staged Snapshot
+stays as history and the high-water is kept, so the successor continues the
+sequence after it. The consumed proof, receipt and adoption also stay as history.
+No claim is minted for the old candidate, and resume and successor are never
+both open.
+
+### Proof this amendment requires
+
+The adoption batch is refused, fails, or loses its reply after the adoption was
+consumed, and the connection drops right after a successful batch. In each case
+the next reconnects reach the same processes. An abandonment that races an
+activation has one winner. An activated carrier is never closed this way.

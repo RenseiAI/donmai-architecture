@@ -175,6 +175,15 @@ The signed tuple can authorize only the one retained proof-v2 reservation reques
 floor/predecessor, and proof revision/digest/boundary at the named initialized store. A valid signature
 with stale or changed proof evidence is still refused before room mutation.
 
+**Repeated unused reservation (accepted 2026-12-23).** A second credential may
+name the same reservation when no credential for it was ever admitted. It carries
+the same proof members and prepared-correlation digest, a new jti, nonce and
+expiry, and a `resolved_boundary`/`last_host_seq` that may be above the proof's
+own `last_host_seq`, never below the previous credential's. The carrier admits
+the first credential that reaches it and refuses every other one for that
+reservation. The conditions are in `ADR-2026-08-17-session-shim-adoption.md`,
+*Amended 2026-12-23*.
+
 **Registered retired credentials (Accepted 2026-09-11).** Proof3 retains its
 frozen claim shape and exact root anchor. Proof4 additionally requires exact
 `proof_schema_version:"4"`, `retired_source_profile:"retired_source_recovery_v2"`
@@ -1084,7 +1093,7 @@ the full candidate pipeline. Equal/lower evidence is a refusal, never rebind.
 ### 4.6 Consumed-adoption candidate recovery
 
 If the controller dies after exact proof/receipt adoption consume but before
-`carrier_active`, the candidate is not abandonable. The composing authority
+`carrier_active`, the candidate is not abandonable while it can be resumed. The composing authority
 server-resolves the consumed adoption from current authenticated controller/
 host/lifecycle/Hello facts, retains the original encrypted credential envelope,
 and returns a typed `adopted_candidate_recovery` outcome. The host supplies no
@@ -1097,8 +1106,10 @@ refreshed, re-signed, or reconstructed.
 The original credential's remaining validity must cover the configured orphan +
 recovery + activation + clock/propagation margin **before** adoption consume. If
 not, the still-unconsumed candidate uses §2.2 cause
-`credential_lifetime_insufficient`. Loss/corruption/expiry after consume is
-reconciliation, never abandonment or remint.
+`credential_lifetime_insufficient`. Loss/corruption/expiry after consume never
+remints. The same abandonment closes the candidate if the carrier still holds it
+pending (`ADR-2026-08-17-session-shim-adoption.md`, *Amended 2026-12-23*);
+otherwise it is reconciliation.
 
 Relay accepts the unchanged same-jti token only for the exact retained pending
 candidate and only when its old transport is absent or closed. A still-live
@@ -1205,7 +1216,7 @@ terminal receipt authority; they never move `host_ack`.
 | Per-session adoption or any batch fails | Candidate remains non-active; completed durable steps retry idempotently. |
 | Controller dies after adoption consume and before activation | Server-resolve `adopted_candidate_recovery`, return the unchanged still-valid bearer/epoch and ResumeFrom H+1, require old transport absent/closed, exact-replay adoption/batches, then activate the original candidate with no new proof/receipt/Snapshot/cursor. |
 | Old same-jti candidate transport is still live during adopted recovery | Retryable refusal; bearer replay cannot evict the live transport. |
-| Original credential lacks required validity before adoption consume | Keep proof/receipt unconsumed and abandon with `credential_lifetime_insufficient` before reserving higher. Expiry/loss/corruption after consume is reconciliation, not remint. |
+| Original credential lacks required validity before adoption consume | Keep proof/receipt unconsumed and abandon with `credential_lifetime_insufficient` before reserving higher. Expiry/loss/corruption after consume never remints: the carrier closes a still-pending candidate by abandonment, otherwise it is reconciliation. |
 | Local publication succeeds, activation request is lost | Daemon stays non-Ready and retries exact `carrier_activate`; relay either promotes once or returns the already-active acknowledgement. |
 | Viewer sends Input before active | Nothing reaches the host and no input ack advances. |
 | Resize debounce fires before active | Timer/result is suppressed; no authoritative Resize reaches any host leg. |
