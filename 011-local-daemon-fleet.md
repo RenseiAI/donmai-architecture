@@ -176,7 +176,7 @@ Welcome to Donmai. Let's get your machine working.
 [5/5] Auto-update
   Channel: [stable] / beta / main
   Schedule: [nightly] / on-release / manual
-  Drain timeout (max wait for in-flight work before restart): [600] seconds
+  Drain timeout: [600] seconds
 
 ✔ Setup complete. Daemon is running.
   Status: donmai daemon status
@@ -441,8 +441,8 @@ reboot scheduled), it drains or fences according to the intended outcome:
    for resume and fenced as a parked row (its D8); any other seat refuses the
    planned restart with the closed cause `direct_owned_sessions`, and
    `POST /api/daemon/drain` gains a mode that waits only for those seats. Until
-   that ships: on the current direct-owned path, wait up
-   to `drainTimeoutSeconds` (default 600), then send SIGTERM. On a shim-enabled
+   that ships, a direct-owned seat gets only the short window of a service stop;
+   see [Service stop window](#service-stop-window). On a shim-enabled
    upgrade/restart, every installed caller first invokes
    `POST /api/daemon/restart/prepare`. That daemon-owned edge enters `draining`,
    prevents new claims, and takes one deterministic snapshot of adopted and
@@ -483,7 +483,35 @@ reboot scheduled), it drains or fences according to the intended outcome:
    external state to reconciliation quarantine; it never releases or requeues a
    possibly live session.
 
-For graceful planned restarts (e.g., a reboot), `donmai daemon drain` returns when drain completes. CI scripts or shutdown hooks can wait on it.
+For graceful planned restarts (e.g., a reboot), `donmai host drain` returns when drain completes. CI scripts or shutdown hooks can wait on it.
+
+### Service stop window
+
+A long wait for running sessions happens **before** the stop, with
+`donmai host drain`. Without `--timeout` it waits as long as the sessions need and
+ends none. The stop itself is short, because the service manager limits it:
+
+- **macOS.** launchd sends SIGTERM and kills the daemon at the job's exit
+  timeout, which is at most 60 seconds. It cuts a longer `ExitTimeOut` in the
+  service definition to 60, and `0` (no limit) can stall a system shutdown.
+- **Linux.** Stopping the systemd unit sends SIGTERM to the daemon and to every
+  direct-owned seat in its control group at once, so those seats get no wait.
+
+The daemon therefore ends its own stop first. This holds for a signal from the
+service manager and for `donmai host stop` alike:
+
+| Time from the start of the stop | Direct-owned seats |
+|---|---|
+| 0 to 45 s | No new sessions. The daemon waits for running seats to finish. A shorter `drainTimeoutSeconds` shortens this step; a longer one does not extend it. |
+| at 45 s | SIGTERM to the seats that still run. |
+| up to 55 s | The seats record their final state. The daemon's HTTP control API stays up for them. |
+| at 55 s | SIGKILL to what still runs. The daemon exits once the seats are gone, within 59 s. |
+
+A shim-owned seat is not waited for and not signalled; it keeps running and the
+next daemon adopts it. A self-update never reaches this window with
+direct-owned seats: its preflight refuses (`direct_owned_sessions`), and the
+daemon tries again when they have finished. Reinstalling the service is a service
+stop.
 
 **Session moves in the preflight (Accepted 2026-11-23; nothing built).** Per
 [`ADR-2026-11-23-session-moves-and-succession.md`](ADR-2026-11-23-session-moves-and-succession.md)

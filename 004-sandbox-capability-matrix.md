@@ -742,7 +742,7 @@ orchestrator:
 autoUpdate:
   channel: stable              # 'stable' | 'beta' | 'main'
   schedule: nightly            # 'nightly' | 'on-release' | 'manual'
-  drainTimeoutSeconds: 600     # max wait for in-flight work before restart
+  drainTimeoutSeconds: 600     # a service stop waits at most 45 s of it (011 § "Service stop window")
 
 observability:
   logFormat: ndjson
