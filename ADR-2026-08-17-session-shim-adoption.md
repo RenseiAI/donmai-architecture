@@ -184,6 +184,15 @@ reaper integration live in the platform mirror)
 > synchronized region carries the rule; the mirrored copy needs the
 > byte-identical update. See *Amended 2026-12-22* at the end of this ADR.
 
+> **Amendment 2026-12-23 — a live shim is taken back after any connection loss
+> (D8, D10).** Re-adoption before quarantine used to be reserved for a
+> carrier fault. A connection that ended for any other reason was quarantined at
+> once, and the shim ended a healthy session one orphan deadline later. The shim
+> is now asked first, and only a proven end or a proven second owner stops the
+> re-adoption. Rule 8 of the synchronized region carries the rule; the mirrored
+> copy needs the byte-identical update. See *Amended 2026-12-23 — a live shim is
+> taken back after any connection loss* at the end of this ADR.
+
 > **Amendment 2026-09-11:** [Retired carrier source reconciliation](ADR-2026-09-11-retired-carrier-source-reconciliation.md) registers an explicit current-no-stream CAS and retired-history proof3 profile. Only that fresh atomic profile may seed logical high-water from validated retirement evidence; ordinary recreation remains floor-only. Original unknown outcomes, local resume floors and all terminal release obligations are preserved.
 
 ## Context
@@ -398,6 +407,27 @@ control plane must implement consistently.
    at once. A hold is never evidence the control plane may infer — see
    `ADR-2026-08-17-session-shim-adoption.md` § "Amended 2026-12-17 —
    successor holds".
+
+   **Amendment 2026-12-23 — any connection loss (rule 8).** Extends the
+   2026-09-02 amendment from a carrier fault to every end of a controller
+   connection that no other rule explains. Before it quarantines, the daemon
+   establishes whether the shim is still there, by its discovery record, its
+   process identity and the `Hello` it presents. This look takes at most four
+   seconds, adopts nothing and does not extend the orphan clock. The lineage is
+   quarantined `socket_unreachable` without re-adoption only when one of these
+   is proven: the session has ended (a tombstone, a withdrawn record, or a
+   `Hello` in phase `exited`); the recorded shim process is gone and nothing
+   answers at its socket; or another controller is attached under a newer
+   generation. A registry or a process table that cannot be read proves none of
+   these. Otherwise, and also when the shim does not answer, it is re-adopted
+   under the configured policy, with that policy's attempts, backoff and window
+   unchanged. Such a loss does not
+   count as a controller lost again within one window. Repeated losses are not
+   limited in number, only in rate: a re-adoption follows the previous one by at
+   least one backoff, unless a fixed-attempt policy cannot fit that wait inside
+   the orphan deadline. A re-adoption whose carrier never activated still
+   counts, and every other ground for quarantine stands. At most one
+   re-adoption runs for a lineage at a time.
 9. **Fence before restart:** a planned daemon restart deterministically
    partitions every adopted and quarantined shim correlation by authority
    scope, obtains a durable byte-exact acknowledgement for every partition, and
@@ -1366,7 +1396,8 @@ preserving the OSS boundary.
 | Shim exits unexpectedly | Closing the sole PTY master normally delivers terminal hangup, but the harness may ignore it. The daemon janitor verifies the recorded process-group leader's start identity, performs bounded SIGTERM -> SIGKILL if any member survives, and records a shim-failure terminal outcome only after the group is proved gone. |
 | Harness exits | Shim drains PTY output, emits one immutable `Exit`, writes a terminal tombstone, and notifies the current controller. |
 | Harness wedges | Existing stop/no-progress policy reaches the shim as a generation-fenced `Stop`; the shim performs group SIGTERM -> SIGKILL and owns the terminal observation. Interactive human think-time exemptions remain unchanged. |
-| Socket disappears but shim PID/start identity is live | Quarantine. Do not kill, recreate the socket path, or release the claim. The orphan deadline is the shim's escape hatch. |
+| Controller connection ends, for any reason, and the shim is live | Re-adopt first, as rule 8 bounds it; quarantine when that fails. *(Amended 2026-12-23.)* |
+| Socket disappears but shim PID/start identity is live | Try to re-adopt first, as above. A missing socket cannot be reached, so the bound runs out; then quarantine. Do not kill, recreate the socket path, or release the claim. The orphan deadline is the shim's escape hatch. |
 | Registry record survives but PID/start identity does not | Classify stale, retain a diagnostic/tombstone, and reconcile lifecycle evidence. Never signal a reused PID. |
 | Launched worker has not published a discovery record when the launch bound expires | While the launched process is proved ALIVE there is still something to wait for: keep waiting to a longer bound derived from the launch timeout (see *Amended 2026-09-02 — a launch abandoned before discovery is stopped and reaped*). A process that EXITS ends the wait immediately with a definite failure. On giving up with the process still alive, terminate its group and reap the direct child before reporting the spawn aborted — a worker that never published a record never reached shim start and therefore never armed its own orphan deadline, so nothing else on the host can ever end it. A launch whose start identity was never pinned is refused rather than signalled, per the reused-PID rule above. |
 | Protocol ranges do not overlap | Quarantine and account capacity. A compatible daemon may adopt; otherwise the shim drains or reaches its orphan deadline. |
@@ -4081,3 +4112,119 @@ The adoption batch is refused, fails, or loses its reply after the adoption was
 consumed, and the connection drops right after a successful batch. In each case
 the next reconnects reach the same processes. An abandonment that races an
 activation has one winner. An activated carrier is never closed this way.
+
+## Amended 2026-12-23 — a live shim is taken back after any connection loss
+
+**Decision:** Accepted architecture on 2026-12-23. It changes rule 8 and two rows
+of D10. Implementation and release remain separately gated by the proof required
+below.
+
+**Problem.** Rule 8 used to re-adopt a live shim before quarantine only when the
+connection had ended for a carrier fault. When it ended for any other reason, the
+daemon took that as a verdict on the shim: it quarantined the session at once and
+did not connect again. The shim then had no controller, and at its orphan
+deadline, 90 seconds in the reported cases, it ended a harness that was working.
+
+This happened to six of six long-running interactive sessions. A slow receiver
+answered one heartbeat twice, the daemon took the second answer for a protocol
+violation and closed the connection. That defect has its own fix and needs no new
+rule. The next unforeseen reason would end sessions in the same way.
+
+### Which losses lead to a re-adoption
+
+| What the daemon finds | Before | Now |
+|---|---|---|
+| The connection was closed, reset or timed out, and the shim answers | Quarantine at once | Re-adopt |
+| The daemon closed the connection because it could not read or accept a frame, and the shim answers | Quarantine at once | Re-adopt |
+| The shim does not answer within the look, but its record stands and its process is not proven gone | Quarantine at once | Re-adopt; a shim that stays silent uses up the attempts and is then quarantined |
+| The socket path is missing and the process is alive | Quarantine at once | The same: every attempt fails, then quarantine |
+| One of the losses above, soon after an earlier re-adoption | Quarantine at once | Re-adopt after one backoff |
+| Carrier fault, slow durable acknowledgement, stalled consumer | Re-adopt | Unchanged |
+
+### What stays quarantined
+
+Without any attempt:
+
+- **The session has ended.** There is a tombstone, the record was withdrawn, or
+  the shim says that its harness exited. The ordinary terminal path follows. A
+  registry that cannot be read proves nothing; the daemon looks again.
+- **The shim's process is gone.** The recorded process identity is not running,
+  and nothing answers at the socket. A shim that answers is there, whatever the
+  process table says, and a reading that fails proves nothing.
+- **Another controller owns the shim.** It is attached under a generation newer
+  than the lost one, still at the end of the look, and no recovery of this daemon
+  explains it. Taking the shim back would take it from a working owner.
+- **Re-adoption is disabled**, or its policy is invalid.
+- **The last automatic re-adoption never activated its carrier**, and the
+  composing layer does not hold the lineage past the window.
+
+After attempts, as before:
+
+- the attempts or the window are used up;
+- the composing layer no longer holds the lineage;
+- the control plane answers that the lineage was released, or it already holds
+  conflicting adoption evidence.
+
+A daemon that is stopping does neither. The next daemon adopts the shim at
+startup.
+
+### The bounds
+
+| | Fixed attempts (default) | Lineage-live (chosen by the deployment) |
+|---|---|---|
+| Look at the shim | normally one exchange, at most 4 s | the same |
+| Attempts for one loss | 3 | as many as fit in the window |
+| Backoff | 5 s, then 10 s | 5 s, doubling to 30 s |
+| Total time for one loss | at most 60 s after the look | 10 min |
+| Orphan clock | not extended | extended while the window is open |
+| Losses in a row | no limit; at least one backoff apart | the same |
+
+All values except the look are the existing defaults of the re-adoption policy,
+and a deployment can change them. The look and the fixed attempts together stay
+inside the 90-second orphan deadline. With a policy that leaves no room, a late
+attempt finds that the shim has ended its session.
+
+The backoff between losses has one exception, which carrier faults already had:
+with fixed attempts, when one backoff and all attempts after it do not fit inside
+the orphan deadline, the daemon does not wait.
+
+### Consequences
+
+- A session outlives a failure that nobody foresaw, as long as its shim is there.
+  Such a failure becomes a short pause and a warning in the log.
+- A defect that breaks the connection every time no longer ends the session. It
+  makes the daemon re-adopt again and again. Each time costs the receiver one
+  adoption revision, with the defaults at most one every five seconds for each
+  session. The log is then the only sign.
+- A session with no way back is quarantined up to 64 seconds later with fixed
+  attempts, and up to the window later with lineage-live. Until then it is
+  reported as adopted, as it already is after a carrier fault.
+- A second owner that appears during the attempts, and not during the look, is
+  not looked for again. The generation check of the shim orders the two, as it
+  did before.
+- No local wire, carrier or proof schema changes. A quarantine still never
+  releases a claim.
+
+### Rejected
+
+- **Keep the old rule and fix each cause.** This is the rule that ended the six
+  sessions. Each unforeseen cause costs sessions before it is known.
+- **Re-adopt, but quarantine a second unexplained loss inside the window.** This
+  limits the repetition. With lineage-live it also ends a session that lost its
+  connection twice in ten minutes, although its shim was there both times.
+- **Limit the losses in a row, for example to ten.** This ends the repetition of
+  a permanent defect at the price of the session. It can be added later without
+  another change to this rule.
+
+### Proof this amendment requires
+
+- A live shim whose connection is dropped twice in a row is re-adopted twice,
+  with one re-adoption for each loss when each is reported twice.
+- A real shim process keeps its session for longer than the orphan deadline after
+  a drop, and answers afterwards with the same harness.
+- An ended session, a shim whose process is gone, and a shim with another
+  controller are each quarantined with no attempt, and the other controller keeps
+  its connection.
+- A shim that does not answer is tried, and is quarantined when the attempts are
+  used up.
+- The look leaves the generation and the orphan deadline of the shim unchanged.
