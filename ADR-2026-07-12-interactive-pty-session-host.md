@@ -80,6 +80,38 @@ split: synchronized-mirror
 > input, and asks the harness to exit by its own path; it signals only at the
 > stop bound. None of this touches the synchronized region in § 4.
 
+> **Amended 2026-12-23 (Accepted 2026-12-23) — a work item says whether a person
+> can answer the terminal.** A session under a PTY can stop at a question that its
+> harness asks before the first turn, such as a workspace trust question. Nobody
+> notices when nobody watches. The host cannot tell the two cases apart, because
+> it does not know how the session was requested.
+>
+> - The work item may carry the optional member `attendance`, with the value
+>   `"attended"` or `"unattended"`. Only the sender of the work item knows it, so
+>   only the sender sets it. "Unattended" means that nobody is expected to answer
+>   questions in that terminal. A sender that does not know leaves the member out.
+> - No member, and any value a host does not know, mean attended. A host never
+>   refuses a work item because it does not know the value.
+> - The runner hands the value to the harness adapter as its own field on the
+>   launch spec. It is not a session mode: an unattended terminal session keeps
+>   the human-controlled mode, its prompt, its permissions and its tools.
+> - When an adapter knows that a session would stop at such a question, it fails
+>   the start of an unattended session with the reason. An attended session
+>   starts, with a warning, and the person answers. The first case is an entry in
+>   the harness's trust record that could not be written.
+> - A failed start is tried again only under the work item's `retry` member. The
+>   last failure is reported with its reason. A sender that marks a session
+>   unattended should therefore send `retry` as well.
+> - `retry` does not repeat an attempt to resume an earlier conversation. When
+>   that attempt fails, a strict resume fails the session at once. Any other
+>   resume starts a fresh conversation instead, and that start falls under
+>   `retry`.
+>
+> Related reading:
+> [`ADR-2026-10-19-registration-principal-for-unattended-runs.md`](ADR-2026-10-19-registration-principal-for-unattended-runs.md),
+> on who an unattended run acts as. None of this touches the synchronized region
+> in § 4.
+
 ## Context
 
 The OSS `donmai` runtime is **headless by design**. A session clones a repo, spawns
