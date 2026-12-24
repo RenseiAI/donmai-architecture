@@ -75,11 +75,14 @@ the session's own conversation, never one the session was started from.
    it lost the session to another run; it was stopped so that the session can be resumed
    (`ADR-2026-10-07-headless-session-shim-adoption.md` D8); or it failed on a refusal of
    the model provider that names a reset time (`upstreamError.resetAt` on the final
-   status). After such a refusal no message starts a turn. The next run is offered the
-   messages, also one whose turn was cut off. If the server does not continue the session,
-   it settles them itself and tells the senders. When the session itself ends during the
-   turn of a message, the reason is `turn_unfinished`. The sender is then told that the
-   message was delivered and that the turn did not finish, never that it was not delivered.
+   status, always RFC 3339 in UTC). After such a refusal no message starts a turn. The
+   next run is offered the messages, also one whose turn was cut off. If the server does
+   not continue the session, it settles them itself and tells the senders. A refusal with
+   HTTP status 429 but no readable reset time also starts no further turn. Nothing
+   continues that session, so the run reports its messages. When the session itself ends
+   during the turn of a message, the reason is `turn_unfinished`. The sender is then told
+   that the message was delivered and that the turn did not finish, never that it was not
+   delivered.
 5. The runner stores the outcome by session id and delivery id, outside the run. When a
    delivered message is offered again, to the same or a later run on that host, it is
    acknowledged and starts no turn.
@@ -220,8 +223,8 @@ The final status of a run carries the total as `messageTurns`, apart from
 - Two agents can keep each other's sessions running by answering each other. Until a
   control plane limits `messageTurns`, only the sessions' budgets and duration limits end
   that.
-- The Codex adapter does not report a used-up quota as `upstreamError` yet, so such a
-  session still counts as ended.
+- A used-up quota whose reset time cannot be read ends the session and its waiting
+  messages, although the provider would accept requests again later.
 - The stop for a resume (D3.4) does not exist in the runner yet. Until it does, and
   reports nothing, a run that is stopped reports its waiting messages as `session_ended`,
   and the next run will not deliver them.
