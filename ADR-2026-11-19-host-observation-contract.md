@@ -395,6 +395,29 @@ requires a control plane to function (`001` boundary rules 2 and 4).
 2. A provider that exposes no stable identity reports `identity: host-scoped`.
    Its usage is not aggregated across hosts.
 
+> **Amended 2026-12-23.** The `accountId` must stay the same when the account
+> signs in again, on another host, and when the harness adds a field to its login
+> status. A hash of the whole login status does not: it also holds the expiry of
+> the login and paths of the host.
+>
+> 1. For `anthropic-claude`, `accountId` is `claude-v2-` followed by the
+>    `SHA-256` of `"claude-account-v2"`, the organization id and the account's
+>    address, separated by a zero byte. The two are trimmed and in lower case.
+>    Both are needed: members of an organization have allowances of their own, and
+>    one address can belong to several organizations. A change of this rule raises
+>    the version in both places.
+> 2. The `itemKey` of such a login is `v2:` followed by the hash of S2.1. The
+>    prefix says that the `accountId` is lasting, so that another key means another
+>    account. A key without it, from an earlier daemon, may have changed with the
+>    login. Keys of other subscription providers have no prefix and do not change.
+> 3. A login status without one of the two fields names no account. The check then
+>    counts as unanswered: the last reported usage stays with the account it was
+>    read for, and usage that was read without an account is not reported.
+> 4. A login of this provider is not reported at all while its account is unknown,
+>    for example before the first check. S2.2 does not apply to it: a host-scoped
+>    item would be replaced by the account's item as soon as a check named the
+>    account.
+
 ### S3 — Item shape
 
 1. A **host login** is account × host × harness × slot. The slot is a hash of
