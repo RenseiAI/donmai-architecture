@@ -1,5 +1,5 @@
 ---
-status: Proposed
+status: Accepted
 boundary: shared
 split: inline-addenda
 date: 2026-12-23
@@ -7,7 +7,7 @@ date: 2026-12-23
 
 # ADR-2026-12-23 — User turns after the launch
 
-**Status:** Proposed
+**Status:** Accepted 2026-12-23
 **Date:** 2026-12-23
 **Boundary:** shared (the runner contract and the heartbeat payload live here; how a
 control plane queues messages and proves a sender is its own)
@@ -180,8 +180,8 @@ session's access.
 ### D6 — Policy, budget and end
 
 A later turn can cost money. The provider policy switch `wake_inject` decides whether it
-may start. The session's token and duration caps hold for it, and none starts once a cap
-or the agent's own refusal has ended the work.
+may start, also for a message from the operator. The session's token and duration caps
+hold for it, and none starts once a cap or the agent's own refusal has ended the work.
 
 The runner counts the turns that messages started and sets no limit of its own for them.
 A control plane can show the number and apply a limit that people set.
@@ -257,11 +257,11 @@ the sender. A runner that uses this record is released only after both of these,
 
 ## Affected documents
 
-To be edited when this record is accepted:
+Edited in the accepting commit:
 
 - `ADR-2026-08-06-harness-adaptation-plan-and-receipt.md` — D5, a note that the plan
   covers the launch and points here
 - `ADR-2026-10-07-headless-session-shim-adoption.md` — D8, the kind of the first turn
 - `ADR-2026-12-02-provider-policy-launch-block.md` — D3, message turns under
-  `wake_inject`
+  `wake_inject`, the operator's included
 - `002-provider-base-contract.md` — resume and message delivery

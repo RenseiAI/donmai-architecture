@@ -134,6 +134,13 @@ wins. The runner change is pull request 1250 in the open runner.
    Interactive notices cannot be told apart from a person's input at the runner, so all
    of them are gated. A wrap-up message sent into a running turn starts no turn and is
    not gated.
+
+   *Amended 2026-12-23* ([`ADR-2026-12-23-later-user-turns.md`](ADR-2026-12-23-later-user-turns.md)
+   D6): a turn that a message starts in a headless session through stop-and-resume is
+   gated by `wake_inject`, whoever sent the message. That includes the operator's: a
+   person did not type it into this session, it came through the heartbeat. When the
+   switch refuses it, the message is reported as not delivered with the reason
+   `provider-policy-refused`.
 3. **Known, with no runner behaviour yet:** `cache_keepalive`, `transcript_synthesis`,
    `completion_lane`, `lean_trim`, `headless_sessions`, `background_use`,
    `cross_account_move`, `capture`, `idle_exploration`, `replay_on_login`,

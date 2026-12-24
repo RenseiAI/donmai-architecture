@@ -501,6 +501,14 @@ immutable when file content rotates. V1 bytes and semantics remain unchanged;
 v2 release, activation, runtime readiness, and live acceptance require the
 accepted ADR's staged evidence.
 
+**Amendment 2026-12-23:**
+[`ADR-2026-12-23-later-user-turns.md`](ADR-2026-12-23-later-user-turns.md)
+D1 and D2: the plan covers the launch, including the first user turn. A later user
+turn is a separate, typed input. The adapter verifies the plan against the
+unchanged launch input, every field as at launch, and only then lets the text of
+the later turn take the place of the user turn. The plan does not list the allowed
+kinds, and its bytes do not change.
+
 ### D6 — Interactive, replay, and approval adapters
 
 Headless and interactive execution are modes of the same admitted harness, but

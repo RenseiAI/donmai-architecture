@@ -809,6 +809,13 @@ older decoder.
 Founder decision 6 puts this here. It is a fallback beside adoption, never a
 replacement for it.
 
+> **Amended 2026-12-23 by [`ADR-2026-12-23-later-user-turns.md`](ADR-2026-12-23-later-user-turns.md)
+> D1 and D3.4.** The first turn of the resumed incarnation is a later user turn of the
+> kind `host_resume`. That kind is reserved: adapters refuse it until a record accepts
+> it. A run that is stopped for resume reports none of its session messages, because the
+> next incarnation is offered them. If the session is not resumed, the server settles
+> them and tells their senders. Not built.
+
 ### Where it applies
 
 At a planned restart each seat takes the first path that applies:
