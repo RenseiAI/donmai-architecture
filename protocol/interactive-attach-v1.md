@@ -2,13 +2,13 @@
 title: interactive-attach-v1 — interactive PTY session attach wire protocol
 status: Proposed
 date: 2026-07-12
-revision: v1.0-draft8 (2026-11-23) — § 7 session move: `room_state.movedTo`, `kill` reason `moved`
+revision: v1.0-draft9 (2026-12-17) — § 7/§ 13.2 host gap declaration: `subscribe.gapFrom`/`gapTo` and host ring recovery
 protocol-version: interactive-attach-v1
 boundary: OSS-only
 derived-from: asciinema ALiS live-stream protocol (shape only; NOT byte-compatible)
 normative-for: donmai (PTY session host + framing library + generic attach client), the relay, web viewers, iOS viewers
 sign-off:
-  W4-owner: SIGNED 2026-07-12 (v1.0-draft3) — re-review verdict SIGN-OFF-WITH-AMENDMENTS; all five binding conditions (R1 host-leg lane, R2 §13 disjunct, R3 §2 out-of-namespace rule, R4 §15 identity-based jti re-presentation, R5 §12 local-attach scope) verified landed in draft3; R6 modes-bitmap also landed
+  W4-owner: SIGNED 2026-07-12 (v1.0-draft3) — re-review verdict SIGN-OFF-WITH-AMENDMENTS; all five binding conditions (R1 host-leg lane, R2 §13 disjunct, R3 §2 out-of-namespace rule, R4 §15 identity-based jti re-presentation, R5 §12 local-attach scope) verified landed in draft3; R6 modes-bitmap also landed. draft9 (2026-12-17): W4 proposes the host gap declaration (`subscribe.gapFrom`/`gapTo`) and the § 13.2 host ring-recovery sequence, v1-draft scope, implementation-verified on the host side; W5 (relay-side) acceptance pending
   W5-owner: SIGNED 2026-07-12 (v1.0-draft4) — re-review verdict SIGN-OFF-WITH-AMENDMENTS; binding conditions (R1 scope ruling = host legs carried, R2 §13 wording, R3 SSE resume carriage) verified landed in draft3; all four nits applied. draft4: W5 (relay-side owner of § 14) accepts and lands the two W4-surfaced host-lane amendment candidates — (a) host SSE-down Input dedup key = (userId, penGeneration, inputSeq); (b) host POST-up `gapFrom` gap declaration for degraded-lane self-heal — both v1-draft scope, W4 implementation-verified for (a). draft5 (2026-07-18): W5 documents the shipped W14 security F1 degraded-SSE ticket addendum (relay PR #6, platform PR #622) — the browser SSE-down leg's query-secret is now a single-use, mutually-unusable-with-the-attach-token ticket (`aud "relay-sse-ticket"`, fresh `tid`, shared `jti`); the prior `?access_token=<jwt>` carriage is a time-boxed compat path pending removal, retained here only as a residual note
 ---
 
@@ -16,7 +16,7 @@ sign-off:
 
 **Status:** Proposed
 **Date:** 2026-07-12
-**Revision:** v1.0-draft8 (2026-11-23) — § 7 session move: `room_state.movedTo`, `kill` reason `moved`
+**Revision:** v1.0-draft9 (2026-12-17) — § 7/§ 13.2 host gap declaration: `subscribe.gapFrom`/`gapTo` and host ring recovery
 **Protocol version:** `interactive-attach-v1`
 **Normative for:** the OSS PTY session host and framing library in `donmai`, the
 relay, and every viewer (web, iOS).
@@ -42,6 +42,25 @@ section may be amended by its owning wave via PR to this file **with the sign-of
 cell updated in the same PR** — never silently.
 
 ## Changelog
+
+### v1.0-draft9 (2026-12-17) — § 7/§ 13.2 host gap declaration and ring recovery
+
+Proposed by W4 (host side, implementation-verified in the generic attach
+client); **W5 (relay side) acceptance pending** — the relay obligations below
+bind only once W5 signs. The § 7 message set is unchanged, so no protocol
+version is minted; the new fields use § 7's `v1-draft` field rule.
+
+| Item | Disposition |
+|---|---|
+| `subscribe.gapFrom` / `subscribe.gapTo` | Optional, host legs only, both or neither. Declares host seqs `gapFrom..gapTo` (inclusive) permanently unavailable; the host's stream continues at `gapTo + 1` and carries a fresh `Snapshot`. The relay treats it as a § 4.1 mid-epoch delivery gap and acknowledges with `snapshot_request{reason:"resync"}` (§ 13.2). A relay that ignores the fields behaves as before |
+| § 13.2 host ring recovery | New subsection. On a ring miss, or a degraded-lane rewind the host cannot serve, the host re-subscribes at its stream head with the gap declared, emits a fresh `Snapshot`, and requires the relay's acknowledgement within a bounded window, retrying with backoff and never touching the PTY. Replaces re-attaching from seq 0 with no gap declared, which a relay that lost its ring cannot place |
+| § 14 `gapFrom` fallback | A host whose `gapFrom` batch is rejected no longer treats that as terminal: it is a failed § 13.2 recovery attempt, retried with backoff |
+
+The motivating defect: after a relay restart that lost its ring, a host that
+re-sent its whole retained ring with no gap declared was answered with
+ring-miss on every attempt, indefinitely, while its harness kept running and
+could not be viewed. `interactive-attach-v2` pins `v1.0-draft5` and is
+unchanged by this entry.
 
 ### v1.0-draft8 (2026-11-23) — § 7 session move: `room_state.movedTo`, `kill` reason `moved`
 
@@ -593,7 +612,7 @@ it via PR; receivers MUST ignore unknown fields (forward-compatibility).
 
 | `type` | Direction | Purpose | Shape (v1 fields) |
 |---|---|---|---|
-| `subscribe` | any leg → relay | join a room | `{ "type":"subscribe", "sessionId":str, "asRole":"host"\|"driver"\|"viewer", "epoch":int (host legs only; MUST equal the token claim), "resumeFrom":int\|null, "resumeEpoch":int\|null, "viewport":{"cols":int,"rows":int} }` |
+| `subscribe` | any leg → relay | join a room | `{ "type":"subscribe", "sessionId":str, "asRole":"host"\|"driver"\|"viewer", "epoch":int (host legs only; MUST equal the token claim), "resumeFrom":int\|null, "resumeEpoch":int\|null, "viewport":{"cols":int,"rows":int}, "gapFrom":int, "gapTo":int (host legs only; optional, both or neither — § 13.2) }` |
 | `resume_from` | viewer → relay | request replay from a sequence | `{ "type":"resume_from", "seq":int, "epoch":int\|null }` |
 | `snapshot_request` | relay → host | ask the host to emit a `Snapshot` | `{ "type":"snapshot_request", "reason":"join"\|"resync"\|"ring-miss"\|"backpressure" }` |
 | `kill` | relay → host | terminate the session | `{ "type":"kill", "reason":"stopped"\|"quota"\|"revoked"\|"moved", "signal":str\|null }` |
@@ -1104,7 +1123,7 @@ Wrapped in the frozen envelope at `atSeq = 42`:
   restart every viewer resume is a ring miss and resolves as snapshot + tail
   once the host leg re-attaches. This is the designed repair path, sound
   because ring misses are always safe (they cost a snapshot, never
-  correctness).
+  correctness). The host side of that repair is § 13.2.
 - Ring-buffer depth and any persistence for surviving a relay restart are relay
   policy (draft); the resume **contract** above is frozen.
 
@@ -1140,6 +1159,52 @@ condition it has already been told about.
 Neither code reaches the host/shim leg; both are relay → viewer only. The
 viewer send-budget and the per-leg throttle window are deployment-specific
 relay policy and are not named here (§ 7).
+
+### 13.2 Host ring recovery: declared gap + fresh `Snapshot` — `v1-draft`
+
+When the relay has lost the host's stream history — an `error` with
+`code: "ring-miss"` on the host leg, most commonly after a relay restart — or
+the host cannot serve a degraded-lane rewind (§ 14: its retained frames from
+the relay's `ackSeq + 1` are evicted, or the relay rejects a contiguous batch
+twice at the same ack), the host runs a **recovery attempt**:
+
+1. **Fresh subscription at the stream head.** The host reads its current
+   stream head `H` and streams only frames after it. It never re-sends
+   retained history the relay could not place: re-sending from the oldest
+   retained frame with no gap declared is how a restarted relay ends up
+   answering ring-miss on every attempt.
+2. **Declare the gap.** The missing range is `G..H`, where `G` is the lowest
+   seq the relay is known to lack (the degraded `ackSeq + 1`, else `1`).
+   - WSS: the `subscribe` carries `"gapFrom": G, "gapTo": H`, omitted when
+     `G > H` (nothing to declare).
+   - Degraded lane: the subscribe control in `outOfSeq` carries the same
+     fields, and every frame batch carries § 14 `"gapFrom": H + 1` until one
+     is accepted.
+3. **Fresh `Snapshot`.** The host emits a full `Snapshot` immediately after
+   subscribing, so it rides the stream at a seq `≥ H + 1` (post-Exit: the
+   seq-0 final screen, sent directly).
+4. **Acknowledgement within a bounded window.** WSS: the relay sends
+   `snapshot_request` on the host leg. Degraded lane: a `200` whose `ackSeq`
+   covers the `Snapshot`'s seq. The window is host policy; the reference
+   client defaults it to 15 s.
+
+**Relay obligations.** On a host `subscribe` carrying `gapFrom`/`gapTo` the
+relay MUST treat `gapFrom..gapTo` as a § 4.1 mid-epoch delivery gap: truncate
+the ring so no resume replays across it, and accept the host stream from
+`gapTo + 1`. It MUST then send `snapshot_request{reason:"resync"}` on that
+host leg; that message is the acknowledgement. The § 14 `gapFrom` rules apply
+unchanged to degraded batches. Viewers resolve the gap as an ordinary ring
+miss: snapshot + tail (§ 13).
+
+**Failure.** No acknowledgement within the window, another ring miss, or a
+rejected `gapFrom` batch is a failed attempt. The host backs off (the
+reference client reuses its ring-miss cadence, 60 s ceiling) and retries the
+whole sequence. A failed attempt is **never** terminal and **never** touches
+the PTY or its process group; the host stream epoch (§ 4.1) is unchanged
+throughout. Once the relay is healthy, a session converges within one backoff
+ceiling plus one acknowledgement window. The host SHOULD surface the
+condition as a visible, rate-limited attach-health state (recovering /
+degraded), not only as repeated log lines.
 
 ---
 
@@ -1294,8 +1359,8 @@ stream and *consumes* relay-originated frames):
     request a fresh `Snapshot` (`reason: "resync"`) on the host SSE-down
     leg. `gapFrom` never moves the ack backward and is ignored when it
     equals `lastAck + 1` (no gap). A relay that does not honor `gapFrom`
-    rejects the batch per the contiguity rule above; the host's terminal
-    ring-miss error is the client-side fallback for that case.
+    rejects the batch per the contiguity rule above; the host treats that as a
+    failed § 13.2 recovery attempt and retries with backoff — never terminal.
 - **Host SSE-down (`…/host/sse`):** delivers the relay-originated frames the
   host would receive on WSS — stamped `Input`, authoritative `Resize`,
   `snapshot_request`, `kill` — all under the § 2 zeroed-header rules,
